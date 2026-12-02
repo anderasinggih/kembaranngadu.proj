@@ -108,7 +108,7 @@
     <livewire:impersonation-banner />
 
     {{-- Wrapper untuk ngatur posisi melayang (ada jarak dari atas dan samping) --}}
-    <div class="sticky-nav w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 transition-all print:hidden">
+    <div class="sticky-nav w-full {{ request()->routeIs('admin.*') ? 'max-w-full px-2 sm:px-3 lg:px-4' : 'max-w-7xl px-4 sm:px-6 lg:px-8' }} mx-auto transition-all print:hidden">
 
         {{-- Navbar utamanya dibikin melengkung, blur tinggi, dan ada border kaca --}}
         <div
@@ -258,9 +258,9 @@
     </div>
 
     {{-- Main Content --}}
-    <main class="flex-grow w-full pt-6 sm:pt-10">
+    <main class="flex-grow w-full {{ request()->routeIs('admin.*') ? 'pt-2 sm:pt-3' : 'pt-6 sm:pt-10' }}">
         @isset($header)
-        <div class="px-4 py-4 mx-auto mb-6 shadow-sm max-w-7xl sm:px-6 lg:px-8 bg-base-100 rounded-2xl border border-base-200">
+        <div class="px-4 py-4 mx-auto mb-6 shadow-sm {{ request()->routeIs('admin.*') ? 'max-w-full sm:px-4' : 'max-w-7xl sm:px-6 lg:px-8' }} bg-base-100 rounded-2xl border border-base-200">
             {{ $header }}
         </div>
         @endisset

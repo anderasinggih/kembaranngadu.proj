@@ -1,4 +1,4 @@
-<div class="w-full max-w-7xl mx-auto px-1.5 lg:px-2 py-4 sm:py-8 text-base-content">
+<div class="w-full max-w-full mx-auto px-2 sm:px-3 lg:px-4 py-3 sm:py-4 text-base-content">
 
     {{-- Breadcrumb + Action Bar --}}
     <div class="mb-3 px-3 sm:px-0 sm:mb-5 flex items-center justify-between flex-wrap gap-2">

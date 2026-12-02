@@ -1,4 +1,4 @@
-<div class="w-full max-w-[1440px] mx-auto px-2 sm:px-4 py-4 sm:py-6 text-base-content"
+<div class="w-full max-w-full mx-auto px-2 sm:px-3 lg:px-4 py-3 sm:py-4 text-base-content"
     x-data="{
         selectedIds: @entangle('selectedIds').live,
         bulkMode: @entangle('bulkMode').live,

@@ -1,19 +1,9 @@
-<div class="w-full max-w-full mx-auto px-2 sm:px-3 lg:px-4 py-3 sm:py-4 text-base-content">
+<div class="w-full max-w-7xl mx-auto px-1.5 lg:px-2 py-8 text-base-content">
 
-    <div class="flex flex-col gap-3 mb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
-                <x-icon name="o-cog-6-tooth" class="w-5 h-5 text-primary" />
-            </div>
-            <div>
-                <div class="flex items-center gap-2">
-                    <h1 class="text-lg sm:text-2xl font-black tracking-tight text-slate-900">Pengaturan Sistem &amp; Web</h1>
-                    <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 uppercase tracking-wider">
-                        System Config
-                    </span>
-                </div>
-                <p class="text-[11px] sm:text-xs text-slate-500">Konfigurasi standar pelayanan publik (SOP), tanda tangan, aset visual, dan SMTP.</p>
-            </div>
+    <div class="flex flex-col gap-4 mb-8 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <h1 class="text-3xl font-black tracking-tight text-primary">Pengaturan Web</h1>
+            <p class="mt-1 text-sm text-base-content/70">Sesuaikan informasi standar pelayanan publik (SOP) yang tampil di Beranda.</p>
         </div>
     </div>
 

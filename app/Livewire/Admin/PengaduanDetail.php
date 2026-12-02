@@ -63,12 +63,36 @@ class PengaduanDetail extends Component
     {
         $targetReport = Pengaduan::findOrFail($targetId);
 
-        app(\App\Services\PengaduanService::class)->referToReport(
-            $this->pengaduan,
-            $targetReport,
-            auth()->user(),
-            false
-        );
+        $oldStatus = $this->pengaduan->status;
+        
+        $this->pengaduan->linked_id = $targetReport->id;
+        $this->pengaduan->status = 'selesai';
+        $this->pengaduan->foto_penyelesaian = $targetReport->foto_penyelesaian;
+        $this->pengaduan->pesan_penutup = "Masalah pada laporan ini telah diselesaikan sebelumnya dengan merujuk pada laporan: " . $targetReport->kode_tracking . ". Seluruh keterangan penyelesaian ini adalah hasil tindak lanjut dari laporan referensi tersebut. \n\n" . $targetReport->pesan_penutup;
+        $this->pengaduan->save();
+
+        PengaduanHistory::create([
+            'pengaduan_id' => $this->pengaduan->id,
+            'user_id' => auth()->id(),
+            'status_sebelumnya' => $oldStatus,
+            'status_baru' => 'selesai',
+            'keterangan_admin' => 'Laporan dirujuk ke laporan selesai (' . $targetReport->kode_tracking . ')',
+            'foto_bukti' => $targetReport->foto_penyelesaian,
+        ]);
+
+        // Kirim Notifikasi Internal (Database)
+        if ($this->pengaduan->user) {
+            $this->pengaduan->user->notify(new StatusUpdateNotification($this->pengaduan));
+        }
+
+        // Kirim Email Update Status ke Pelapor
+        if ($this->pengaduan->user && $this->pengaduan->user->email) {
+            try {
+                \Illuminate\Support\Facades\Mail::to($this->pengaduan->user->email)->send(new \App\Mail\Pengaduan\StatusUpdate($this->pengaduan));
+            } catch (\Exception $e) {
+                \Log::error('Gagal mengirim email update status (Detail): ' . $e->getMessage());
+            }
+        }
 
         $this->linkModal = false;
         session()->flash('success', 'Laporan berhasil dirujuk dan diselesaikan.');
@@ -146,20 +170,6 @@ class PengaduanDetail extends Component
 
     public function render()
     {
-        $sla = app(\App\Services\SlaService::class)->evaluate($this->pengaduan);
-        $statusEnum = \App\Enums\TicketStatus::tryFrom($this->pengaduan->status);
-        $priorityEnum = \App\Enums\TicketPriority::tryFrom((string) $this->pengaduan->prioritas) ?? \App\Enums\TicketPriority::SEDANG;
-
-        return view('livewire.admin.pengaduan-detail', [
-            'sla' => $sla,
-            'statusBadge' => [
-                'label' => $statusEnum?->label() ?? ucfirst($this->pengaduan->status),
-                'class' => $statusEnum?->badgeClasses() ?? 'bg-slate-100 text-slate-700 border-slate-200',
-            ],
-            'priorityBadge' => [
-                'label' => $priorityEnum->label(),
-                'class' => $priorityEnum->badgeClasses(),
-            ],
-        ])->layout('layouts.app');
+        return view('livewire.admin.pengaduan-detail')->layout('layouts.app');
     }
 }

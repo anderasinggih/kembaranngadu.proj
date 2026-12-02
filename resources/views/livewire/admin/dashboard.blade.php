@@ -1,25 +1,13 @@
-<div class="w-full max-w-full mx-auto px-2 sm:px-3 lg:px-4 py-3 sm:py-4">
+<div class="w-full max-w-7xl mx-auto px-1.5 lg:px-2 py-4 sm:py-8">
 
-    <div class="flex flex-col gap-3 mb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
-                <x-icon name="o-chart-bar" class="w-5 h-5 text-primary" />
-            </div>
-            <div>
-                <div class="flex items-center gap-2">
-                    <h1 class="text-lg sm:text-2xl font-black tracking-tight text-slate-900">Dashboard Operasional</h1>
-                    <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 uppercase tracking-wider">
-                        Live Monitor
-                    </span>
-                </div>
-                <p class="text-[11px] sm:text-xs text-slate-500">Pemantauan metrik pengaduan, sebaran wilayah, dan indeks kepuasan masyarakat.</p>
-            </div>
+    <div class="flex flex-col gap-3 mb-6 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <h1 class="text-xl sm:text-3xl font-black tracking-tight text-primary">Dashboard Admin</h1>
+            <p class="mt-0.5 text-[10px] sm:text-sm text-base-content/70 uppercase font-bold tracking-tighter sm:normal-case sm:font-normal">Monitoring Pengaduan Kembaran</p>
         </div>
         <div class="flex items-center gap-2">
-            <x-button label="Common Query" icon="o-table-cells" class="btn-outline border-slate-300 text-slate-700 hover:bg-slate-100 btn-xs sm:btn-sm rounded-lg text-xs font-bold"
-                link="/admin/pengaduan" wire:navigate />
-            <x-button label="Laporan Eksekutif" icon="o-document-chart-bar" class="shadow-sm btn-primary btn-xs sm:btn-sm rounded-lg text-xs font-bold text-white"
-                link="/admin/laporan" wire:navigate />
+            <x-button label="Laporan Eksekutif" icon="o-document-chart-bar" class="shadow-sm btn-primary btn-sm sm:btn-md rounded-xl w-full sm:w-auto text-xs font-bold"
+                link="/admin/laporan" />
         </div>
     </div>
 

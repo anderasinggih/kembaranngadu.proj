@@ -1,21 +1,11 @@
-<div class="w-full max-w-full mx-auto px-2 sm:px-3 lg:px-4 py-3 sm:py-4">
-    <div class="flex flex-col gap-3 mb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
-                <x-icon name="o-users" class="w-5 h-5 text-primary" />
-            </div>
-            <div>
-                <div class="flex items-center gap-2">
-                    <h1 class="text-lg sm:text-2xl font-black tracking-tight text-slate-900">Manajemen Pengguna &amp; Akses</h1>
-                    <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 uppercase tracking-wider">
-                        RBAC Console
-                    </span>
-                </div>
-                <p class="text-[11px] sm:text-xs text-slate-500">Pengelolaan akun petugas, admin, dan hak akses operasional sistem.</p>
-            </div>
+<div class="w-full max-w-7xl mx-auto px-1.5 lg:px-2 py-8">
+    <div class="flex flex-col gap-4 mb-8 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <h1 class="text-3xl font-black tracking-tight text-primary">Manajemen Pengguna</h1>
+            <p class="mt-1 text-sm text-base-content/70">Kelola data warga dan admin sistem</p>
         </div>
         <div>
-            <x-button label="Tambah Pengguna" icon="o-user-plus" class="shadow-sm btn-primary btn-xs sm:btn-sm rounded-lg text-white font-bold"
+            <x-button label="Tambah Pengguna" icon="o-user-plus" class="shadow-sm btn-primary rounded-xl"
                 wire:click="create" />
         </div>
     </div>
@@ -39,10 +29,10 @@
         <x-checkbox label="Lihat Akun Terhapus" wire:model.live="showDeleted" class="checkbox-sm" />
     </div>
 
-    <div class="bg-white border border-slate-200 shadow-sm rounded-xl overflow-hidden">
+    <div class="border shadow-sm bg-base-100 rounded-2xl border-base-200">
         <div class="overflow-x-auto">
-            <table class="table table-xs sm:table-sm w-full">
-                <thead class="bg-slate-100/90 text-slate-600 text-[11px] uppercase tracking-wider border-b border-slate-200">
+            <table class="table w-full text-xs md:text-sm">
+                <thead class="bg-base-200/50 text-base-content/60 text-xs md:text-sm">
                     <tr>
                         <th class="rounded-tl-lg whitespace-nowrap">Nama Identitas</th>
                         <th class="whitespace-nowrap">Kontak</th>

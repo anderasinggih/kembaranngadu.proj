@@ -191,3 +191,45 @@ test('setting allCached invalidates automatically on update', function () {
     Setting::where('key', 'instansi_nama')->first()->update(['value' => 'Kecamatan Kembaran Baru']);
     expect(Setting::allCached()['instansi_nama'])->toBe('Kecamatan Kembaran Baru');
 });
+
+test('admin common query console filters by ticket code, priority, and sla overdue', function () {
+    $admin = User::factory()->create(['role' => 'admin']);
+    $kategori = Kategori::create(['nama' => 'Jalan', 'sla_hari' => 2]);
+    $service = app(PengaduanService::class);
+
+    $overdueTicket = $service->createReport([
+        'guest_name' => 'Ani',
+        'guest_wa' => '081333333333',
+        'kategori_id' => $kategori->id,
+        'judul' => 'Jembatan Retak',
+        'deskripsi' => 'Sangat berbahaya.',
+        'tanggal_kejadian' => now()->subDays(5)->format('Y-m-d'),
+        'prioritas' => 'tinggi',
+        'lokasi_kejadian' => 'Kembaran',
+    ]);
+    Pengaduan::where('id', $overdueTicket->id)->update(['created_at' => now()->subDays(4)]);
+
+    $freshTicket = $service->createReport([
+        'guest_name' => 'Tono',
+        'guest_wa' => '081444444444',
+        'kategori_id' => $kategori->id,
+        'judul' => 'Lampu Redup',
+        'deskripsi' => 'Baru kemarin.',
+        'tanggal_kejadian' => now()->format('Y-m-d'),
+        'prioritas' => 'rendah',
+        'lokasi_kejadian' => 'Pliken',
+    ]);
+
+    $this->actingAs($admin)->get('/admin/pengaduan')->assertOk()
+        ->assertSee('Common Query');
+
+    \Livewire\Livewire::actingAs($admin)
+        ->test(\App\Livewire\Admin\PengaduanManager::class)
+        ->call('applyPreset', 'overdue')
+        ->assertSee($overdueTicket->kode_tracking)
+        ->assertDontSee($freshTicket->kode_tracking)
+        ->call('resetFilters')
+        ->set('ticketCodeFilter', $freshTicket->kode_tracking)
+        ->assertSee($freshTicket->kode_tracking)
+        ->assertDontSee($overdueTicket->kode_tracking);
+});

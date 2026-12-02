@@ -1,21 +1,21 @@
-<div class="w-full max-w-7xl mx-auto px-1.5 lg:px-2 py-4 sm:py-8 text-base-content" 
-    x-data="{ 
+<div class="w-full max-w-[1440px] mx-auto px-2 sm:px-4 py-4 sm:py-6 text-base-content"
+    x-data="{
         selectedIds: @entangle('selectedIds').live,
         bulkMode: @entangle('bulkMode').live,
         currentPageIds: @entangle('currentPageIds'),
         finishedIds: @entangle('finishedIds'),
         lastSelectedIndex: null,
-        toggle(id, index, event) {
-            if (!this.bulkMode) return;
+        copiedCode: null,
+        toggle(id, index, event, forceAllow = false) {
+            if (!this.bulkMode && !forceAllow) return;
             id = String(id);
-            
+
             if (event.shiftKey && this.lastSelectedIndex !== null) {
                 let start = Math.min(this.lastSelectedIndex, index);
                 let end = Math.max(this.lastSelectedIndex, index);
                 let rangeIds = this.currentPageIds.slice(start, end + 1);
-                
                 let shouldSelect = !this.selectedIds.includes(id);
-                
+
                 if (shouldSelect) {
                     this.selectedIds = [...new Set([...this.selectedIds, ...rangeIds])];
                 } else {
@@ -30,302 +30,414 @@
             }
             this.lastSelectedIndex = index;
         },
+        copyTicket(code) {
+            navigator.clipboard?.writeText(code);
+            this.copiedCode = code;
+            setTimeout(() => { if (this.copiedCode === code) this.copiedCode = null; }, 1500);
+        },
         get canBulkRefer() {
             return this.selectedIds.length > 0 && !this.selectedIds.some(id => this.finishedIds.includes(id));
         }
     }">
     <style>
-        .custom-scrollbar::-webkit-scrollbar {
-            height: 4px;
-            width: 4px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-track {
-            background: rgba(0, 0, 0, 0.05);
-            border-radius: 10px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-            background: rgba(var(--p), 0.2);
-            border-radius: 10px;
-        }
-        /* Fix pagination spacing */
-        nav[role="navigation"] > div:last-child {
-            gap: 1rem;
-        }
-        /* Force search input alignment */
-        input[type="text"] {
-            text-align: left !important;
-        }
-        /* Fix transparent dropdowns - Ultra Specific Override */
-        .mary-select-menu, 
-        .dropdown-content, 
-        .popover-content,
-        [role="listbox"],
-        .select-content,
-        .choices__list--dropdown,
-        .slim-select .ss-content,
-        .ss-content,
-        .mary-choices-menu {
+        .custom-scrollbar::-webkit-scrollbar { height: 5px; width: 5px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.04); border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(var(--p), 0.25); border-radius: 10px; }
+        nav[role="navigation"] > div:last-child { gap: 1rem; }
+        input[type="text"] { text-align: left !important; }
+        .mary-select-menu, .dropdown-content, .popover-content, [role="listbox"], .select-content {
             background-color: white !important;
             background: white !important;
             opacity: 1 !important;
-            visibility: visible !important;
-            backdrop-filter: none !important;
-            -webkit-backdrop-filter: none !important;
             z-index: 9999 !important;
             border: 1px solid #e2e8f0 !important;
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05) !important;
-        }
-        
-        /* Ensure the items themselves don't have transparency */
-        .mary-select-menu *, 
-        .choices__list--dropdown *,
-        .mary-choices-menu * {
-            --tw-bg-opacity: 1 !important;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1) !important;
         }
     </style>
 
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
-        <div>
-            <h1 class="text-xl sm:text-3xl font-black text-primary tracking-tight">Manajemen Laporan</h1>
-            <p class="text-[10px] sm:text-sm text-base-content/60">Kelola aduan warga Kembaran</p>
+    {{-- OWS Console Top Header --}}
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
+                <x-icon name="o-table-cells" class="w-5 h-5 text-primary" />
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="text-lg sm:text-2xl font-black text-slate-900 tracking-tight">Common Query — Kelola Aduan</h1>
+                    <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 uppercase tracking-wider">
+                        Ticket Console
+                    </span>
+                </div>
+                <p class="text-[11px] sm:text-xs text-slate-500">Pencarian multi-kriteria, pemantauan SLA, dan tindak lanjut tiket pengaduan warga.</p>
+            </div>
         </div>
+
         <div class="flex items-center gap-1.5 flex-wrap sm:flex-nowrap">
             <x-button label="Aduan Internal" icon="o-chat-bubble-bottom-center-text"
-                class="btn-primary rounded-xl btn-sm sm:btn-md flex-1 sm:flex-none shadow-md text-white whitespace-nowrap" 
+                class="btn-primary rounded-lg btn-xs sm:btn-sm shadow-sm text-white whitespace-nowrap"
                 link="/admin/aduan-internal" />
-            <x-button label="{{ $bulkMode ? 'Selesai' : 'Pilih' }}" 
+            <x-button label="{{ $bulkMode ? 'Selesai Pilih' : 'Mode Pilih' }}"
                 icon="{{ $bulkMode ? 'o-check' : 'o-cursor-arrow-rays' }}"
-                class="btn-outline btn-primary rounded-xl btn-sm sm:btn-md shadow-sm {{ $bulkMode ? '!bg-success !text-white !border-success' : '' }} flex-1 sm:flex-none" 
+                class="md:hidden btn-outline btn-primary rounded-lg btn-xs {{ $bulkMode ? '!bg-success !text-white !border-success' : '' }}"
                 wire:click="toggleBulkMode" />
-            
-            <a href="{{ route('print.laporan', array_filter(['status' => $statusFilter, 'kategori_id' => $kategoriFilter, 'start_date' => $startDate, 'end_date' => $endDate])) }}" 
-                target="_blank" class="btn btn-outline btn-primary rounded-xl btn-sm sm:btn-md shadow-sm px-2 flex-1 sm:flex-none">
-                <x-icon name="o-printer" class="w-3.5 h-3.5" /> <span class="text-[10px] sm:text-xs font-bold">PDF</span>
+            <a href="{{ route('print.laporan', array_filter(['status' => $statusFilter, 'kategori_id' => $kategoriFilter, 'start_date' => $startDate, 'end_date' => $endDate])) }}"
+                target="_blank" class="btn btn-outline border-slate-300 text-slate-700 hover:bg-slate-100 rounded-lg btn-xs sm:btn-sm px-2.5">
+                <x-icon name="o-printer" class="w-3.5 h-3.5" /> <span class="text-[11px] font-bold">PDF</span>
             </a>
-            <x-button label="Excel" icon="o-document-arrow-down"
-                class="btn-outline btn-primary rounded-xl btn-sm sm:btn-md shadow-sm px-2 text-[10px] sm:text-xs font-bold flex-1 sm:flex-none" 
+            <x-button label="Export Excel" icon="o-document-arrow-down"
+                class="btn-outline border-slate-300 text-slate-700 hover:bg-slate-100 rounded-lg btn-xs sm:btn-sm px-2.5 text-[11px] font-bold"
                 wire:click="exportExcel" spinner="exportExcel" />
         </div>
     </div>
 
+    {{-- Alerts --}}
     @if (session()->has('success'))
-        <x-alert icon="o-check-circle" class="mb-5 shadow-sm alert-success rounded-xl py-2 px-3 text-sm">
+        <x-alert icon="o-check-circle" class="mb-3 shadow-sm alert-success rounded-xl py-2 px-3 text-xs sm:text-sm">
             {{ session('success') }}
         </x-alert>
     @endif
 
     @if (session()->has('error'))
-        <x-alert icon="o-exclamation-triangle" class="mb-5 shadow-sm alert-error rounded-xl">
+        <x-alert icon="o-exclamation-triangle" class="mb-3 shadow-sm alert-error rounded-xl py-2 px-3 text-xs sm:text-sm">
             {{ session('error') }}
         </x-alert>
     @endif
 
     {{-- WA Notifikasi Banner --}}
     @if($waLink)
-    <div class="mb-5 p-3 rounded-2xl bg-green-50 border border-green-200 flex items-center justify-between gap-3 shadow-sm">
-        <div class="flex items-center gap-2">
-            <div class="w-8 h-8 rounded-xl bg-green-500 flex items-center justify-center shrink-0">
-                <svg class="w-4 h-4 fill-white" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.123.554 4.114 1.52 5.843L.057 23.535a.5.5 0 0 0 .607.607l5.696-1.462A11.935 11.935 0 0 0 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22c-1.923 0-3.716-.52-5.253-1.428l-.376-.222-3.904 1.002 1.003-3.776-.244-.389A9.96 9.96 0 0 1 2 12c0-5.514 4.486-10 10-10s10 4.486 10 10-4.486 10-10 10z"/></svg>
+    <div class="mb-3 p-2.5 sm:p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3 shadow-sm">
+        <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center shrink-0">
+                <x-icon name="o-chat-bubble-left-right" class="w-4 h-4 text-white" />
             </div>
             <div>
-                <p class="text-xs font-bold text-green-800 leading-tight">Status Diperbarui: <span class="font-black text-green-900 underline decoration-green-300 underline-offset-2">{{ $updatedKodeTracking }}</span></p>
-                <p class="text-[10px] text-green-600 leading-tight">Kirim notifikasi WhatsApp ke pelapor?</p>
+                <p class="text-xs font-bold text-emerald-900 leading-tight">Tiket Diperbarui: <span class="font-mono underline">{{ $updatedKodeTracking }}</span></p>
+                <p class="text-[10px] text-emerald-700 leading-tight">Kirim notifikasi progres via WhatsApp ke pelapor?</p>
             </div>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-            <a href="{{ $waLink }}" target="_blank"
-                class="btn btn-xs bg-green-500 hover:bg-green-600 !text-white border-0 rounded-xl font-bold">
-                Kirim
-            </a>
-            <button wire:click="clearWaLink" class="btn btn-xs btn-ghost rounded-xl">✕</button>
+            <a href="{{ $waLink }}" target="_blank" class="btn btn-xs bg-emerald-600 hover:bg-emerald-700 text-white border-0 rounded-lg font-bold">Kirim WA</a>
+            <button wire:click="clearWaLink" class="btn btn-xs btn-ghost rounded-lg text-emerald-800">✕</button>
         </div>
     </div>
     @endif
 
-    {{-- Minimalist Search & Filter --}}
-    <div class="mb-4 flex flex-col gap-2">
-        {{-- Baris Utama: Search + Filter Toggle --}}
-        <div class="flex items-center gap-2">
-            <div class="flex-1">
-                <x-input 
-                    wire:model.live.debounce.500ms="search"
-                    placeholder="Cari laporan..."
-                    icon="o-magnifying-glass"
-                    clearable
-                    class="w-full input-bordered rounded-xl bg-base-100 text-sm" />
+    {{-- OWS Quick Query Preset Bar --}}
+    <div class="flex items-center gap-1.5 overflow-x-auto pb-2 mb-3 custom-scrollbar">
+        @php
+            $presets = [
+                ['key' => 'all', 'label' => 'Semua Tiket', 'count' => $summaryCounts['all'], 'tone' => 'slate'],
+                ['key' => 'active', 'label' => 'Open / Aktif', 'count' => $summaryCounts['active'], 'tone' => 'blue'],
+                ['key' => 'overdue', 'label' => 'Overdue SLA', 'count' => $summaryCounts['overdue'], 'tone' => 'rose'],
+                ['key' => 'urgent', 'label' => 'Prioritas Tinggi', 'count' => $summaryCounts['urgent'], 'tone' => 'amber'],
+                ['key' => 'menunggu', 'label' => 'Menunggu', 'count' => $summaryCounts['menunggu'], 'tone' => 'yellow'],
+                ['key' => 'diproses', 'label' => 'Diproses', 'count' => $summaryCounts['diproses'], 'tone' => 'sky'],
+                ['key' => 'selesai', 'label' => 'Selesai', 'count' => $summaryCounts['selesai'], 'tone' => 'emerald'],
+            ];
+        @endphp
+        @foreach($presets as $p)
+            @php $isActive = $activePreset === $p['key']; @endphp
+            <button type="button" wire:click="applyPreset('{{ $p['key'] }}')"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap transition-all
+                {{ $isActive
+                    ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300' }}">
+                <span>{{ $p['label'] }}</span>
+                <span class="px-1.5 py-0.2 rounded text-[10px] font-bold
+                    {{ $isActive
+                        ? 'bg-white/20 text-white'
+                        : ($p['key'] === 'overdue' && $p['count'] > 0 ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-600') }}">
+                    {{ $p['count'] }}
+                </span>
+            </button>
+        @endforeach
+    </div>
+
+    {{-- OWS Multi-Criteria Query Panel --}}
+    <div class="bg-white border border-slate-200 rounded-xl shadow-sm mb-4 overflow-hidden">
+        <div class="flex items-center justify-between px-3.5 py-2 bg-slate-50 border-b border-slate-200">
+            <div class="flex items-center gap-2">
+                <x-icon name="o-funnel" class="w-4 h-4 text-primary" />
+                <span class="text-xs font-bold text-slate-700 uppercase tracking-wider">Query Criteria</span>
+                @if($ticketCodeFilter || $search || $statusFilter || $prioritasFilter || $kategoriFilter || $slaFilter || $startDate || $endDate)
+                    <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-primary/10 text-primary">Filter Aktif</span>
+                @endif
             </div>
-            <x-button icon="o-adjustments-horizontal" 
-                class="btn-ghost border border-base-300 shadow-sm rounded-xl h-10 w-10 sm:h-12 sm:w-12 hover:bg-base-200 {{ $filtersOpen ? 'bg-base-200' : '' }}"
-                wire:click="$toggle('filtersOpen')" />
+            <button type="button" wire:click="$toggle('filtersOpen')"
+                class="text-[11px] font-semibold text-slate-500 hover:text-slate-800 flex items-center gap-1">
+                <span>{{ $filtersOpen ? 'Sembunyikan' : 'Tampilkan' }}</span>
+                <x-icon name="{{ $filtersOpen ? 'o-chevron-up' : 'o-chevron-down' }}" class="w-3.5 h-3.5" />
+            </button>
         </div>
 
-        {{-- Advanced Filters (Collapsible) --}}
         @if($filtersOpen)
-        <div id="advanced-filters" class="animate-in fade-in slide-in-from-top-2 duration-200">
-            <div class="p-4 bg-base-100 border border-base-200 shadow-xl rounded-2xl">
-                <div class="grid grid-cols-2 md:grid-cols-6 gap-3">
-                    <div class="flex flex-col gap-1">
-                        <label class="text-xs font-bold px-1 opacity-60 uppercase tracking-wider">Mulai</label>
-                        <input type="date" wire:model.live="startDate" class="input input-sm sm:input-md rounded-xl bg-base-100 border border-base-300 w-full" />
-                    </div>
+        <form wire:submit.prevent="executeQuery" class="p-3 sm:p-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3">
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Kode Tiket</label>
+                    <input type="text" wire:model.live.debounce.400ms="ticketCodeFilter"
+                        placeholder="PKM-KBR/..."
+                        class="input input-sm w-full rounded-lg border-slate-300 bg-white font-mono text-xs focus:border-primary" />
+                </div>
 
-                    <div class="flex flex-col gap-1">
-                        <label class="text-xs font-bold px-1 opacity-60 uppercase tracking-wider">Sampai</label>
-                        <input type="date" wire:model.live="endDate" class="input input-sm sm:input-md rounded-xl bg-base-100 border border-base-300 w-full" />
-                    </div>
-                    
-                    <div class="flex flex-col gap-1">
-                        <label class="text-xs font-bold px-1 opacity-60 uppercase tracking-wider">Kategori</label>
-                        <select wire:model.live="kategoriFilter" class="select select-sm sm:select-md rounded-xl bg-base-100 border border-base-300 w-full">
-                            <option value="">Semua Kategori</option>
-                            @foreach($kategoris as $k)
-                                <option value="{{ $k->id }}">{{ $k->nama }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    
-                    <div class="flex flex-col gap-1">
-                        <label class="text-xs font-bold px-1 opacity-60 uppercase tracking-wider">Status</label>
-                        <select wire:model.live="statusFilter" class="select select-sm sm:select-md rounded-xl bg-base-100 border border-base-300 w-full">
-                            <option value="">Semua Status</option>
-                            <option value="menunggu">Menunggu</option>
-                            <option value="diproses">Diproses</option>
-                            <option value="selesai">Selesai</option>
-                            <option value="ditolak">Ditolak</option>
-                        </select>
-                    </div>
-
-                    <div class="flex flex-col gap-1">
-                        <label class="text-xs font-bold px-1 opacity-60 uppercase tracking-wider">Urutan</label>
-                        <select wire:model.live="orderBy" class="select select-sm sm:select-md rounded-xl bg-base-100 border border-base-300 w-full">
-                            <option value="smart">🎯 Cerdas (Rekomendasi)</option>
-                            <option value="latest">📅 Terbaru</option>
-                            <option value="oldest">⏳ Terlama</option>
-                            <option value="priority">🚩 Prioritas</option>
-                            <option value="upvotes">🔥 Dukungan</option>
-                        </select>
-                    </div>
-
-                    <div class="flex items-end justify-end md:justify-start pb-1">
-                        <x-button label="Reset" icon="o-x-mark" wire:click="resetFilters" 
-                            class="btn-ghost btn-sm text-error font-bold rounded-xl hover:bg-error/10" 
-                            tooltip="Hapus Semua Filter" />
+                <div class="sm:col-span-2 md:col-span-2 lg:col-span-2">
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Kata Kunci (Judul / Lokasi / Pelapor / WA)</label>
+                    <div class="relative">
+                        <input type="text" wire:model.live.debounce.400ms="search"
+                            placeholder="Cari judul, deskripsi, desa, nama atau no WA..."
+                            class="input input-sm w-full rounded-lg border-slate-300 bg-white text-xs pr-8 focus:border-primary" />
+                        @if($search)
+                            <button type="button" wire:click="$set('search', '')" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs">✕</button>
+                        @endif
                     </div>
                 </div>
+
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Kategori</label>
+                    <select wire:model.live="kategoriFilter" class="select select-sm w-full rounded-lg border-slate-300 bg-white text-xs">
+                        <option value="">Semua Kategori</option>
+                        @foreach($kategoris as $k)
+                            <option value="{{ $k->id }}">{{ $k->nama }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Status Tiket</label>
+                    <select wire:model.live="statusFilter" class="select select-sm w-full rounded-lg border-slate-300 bg-white text-xs">
+                        <option value="">Semua Status</option>
+                        <option value="menunggu">Menunggu</option>
+                        <option value="diproses">Diproses</option>
+                        <option value="selesai">Selesai</option>
+                        <option value="ditolak">Ditolak</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Prioritas</label>
+                    <select wire:model.live="prioritasFilter" class="select select-sm w-full rounded-lg border-slate-300 bg-white text-xs">
+                        <option value="">Semua Prioritas</option>
+                        <option value="tinggi">Tinggi (Urgent)</option>
+                        <option value="sedang">Sedang</option>
+                        <option value="rendah">Rendah</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Status SLA</label>
+                    <select wire:model.live="slaFilter" class="select select-sm w-full rounded-lg border-slate-300 bg-white text-xs">
+                        <option value="">Semua SLA</option>
+                        <option value="active_only">Hanya Tiket Aktif</option>
+                        <option value="overdue">Overdue (Melewati SLA)</option>
+                        <option value="warning">Warning (&ge;75% SLA)</option>
+                        <option value="ontrack">On Track</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Dari Tanggal</label>
+                    <input type="date" wire:model.live="startDate" class="input input-sm w-full rounded-lg border-slate-300 bg-white text-xs" />
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Sampai Tanggal</label>
+                    <input type="date" wire:model.live="endDate" class="input input-sm w-full rounded-lg border-slate-300 bg-white text-xs" />
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Urutkan</label>
+                    <select wire:model.live="orderBy" class="select select-sm w-full rounded-lg border-slate-300 bg-white text-xs">
+                        <option value="smart">Smart Priority (Default)</option>
+                        <option value="sla">SLA Terdekat / Terlama</option>
+                        <option value="latest">Terbaru</option>
+                        <option value="oldest">Terlama</option>
+                        <option value="priority">Level Prioritas</option>
+                        <option value="upvotes">Dukungan Terbanyak</option>
+                    </select>
+                </div>
             </div>
-        </div>
+
+            <div class="flex items-center justify-end gap-2 mt-3 pt-2.5 border-t border-slate-100">
+                <button type="button" wire:click="resetFilters"
+                    class="btn btn-xs sm:btn-sm btn-ghost text-slate-600 hover:bg-slate-100 rounded-lg font-semibold">
+                    <x-icon name="o-arrow-path" class="w-3.5 h-3.5" /> Reset
+                </button>
+                <button type="submit"
+                    class="btn btn-xs sm:btn-sm btn-primary text-white rounded-lg font-bold px-4 shadow-sm">
+                    <x-icon name="o-magnifying-glass" class="w-3.5 h-3.5" /> Query
+                </button>
+            </div>
+        </form>
         @endif
     </div>
 
-    <div class="pb-4 border shadow-sm bg-base-100 rounded-2xl border-base-200">
+    {{-- OWS Data Grid Container --}}
+    <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+        {{-- Data Grid Toolbar --}}
+        <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-slate-50/80 border-b border-slate-200">
+            <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs font-bold text-slate-700">
+                    Query Result: <span class="text-primary">{{ $pengaduans->total() }}</span> tiket
+                </span>
 
-        {{-- Wrapper Tabel - Diberi min-height agar dropdown aksi tidak terpotong jika data sedikit --}}
-        <div class="overflow-x-auto lg:overflow-visible custom-scrollbar min-h-[450px]">
-            <table class="table w-full table-xs sm:table-sm md:table-md">
-                <thead class="bg-base-200/50 text-base-content/60 text-[10px] sm:text-xs">
+                @if(count($selectedIds) > 0)
+                    <span class="text-slate-300">|</span>
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-bold">
+                        {{ count($selectedIds) }} dipilih
+                    </span>
+                    <template x-if="canBulkRefer">
+                        <button type="button" wire:click="openLinkModal"
+                            class="btn btn-xs btn-primary text-white rounded-md font-bold">
+                            <x-icon name="o-document-duplicate" class="w-3 h-3" /> Rujuk Duplikat
+                        </button>
+                    </template>
+                    <button type="button" wire:click="startWaBlast"
+                        class="btn btn-xs bg-emerald-600 hover:bg-emerald-700 text-white border-0 rounded-md font-bold">
+                        <x-icon name="o-chat-bubble-left-right" class="w-3 h-3" /> WA Blast
+                    </button>
+                    <button type="button" wire:click="$set('selectedIds', [])"
+                        class="btn btn-xs btn-ghost text-slate-500 rounded-md">
+                        Batal
+                    </button>
+                @endif
+            </div>
+
+            <div class="flex items-center gap-2">
+                <label class="text-[11px] font-semibold text-slate-500">Baris:</label>
+                <select wire:model.live="perPage" class="select select-xs rounded-md border-slate-300 bg-white text-xs font-semibold">
+                    <option value="15">15</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                </select>
+            </div>
+        </div>
+
+        {{-- Desktop OWS High-Density Data Grid --}}
+        <div class="hidden md:block overflow-x-auto lg:overflow-visible custom-scrollbar min-h-[380px]">
+            <table class="table table-xs w-full">
+                <thead class="bg-slate-100/90 text-slate-600 text-[11px] uppercase tracking-wider border-b border-slate-200">
                     <tr>
-                        @if($bulkMode)
-                        <th class="w-10 px-2 sm:px-3">
-                            <input type="checkbox" wire:click="toggleAll" class="checkbox checkbox-xs" {{ $selectAll ? 'checked' : '' }} />
+                        <th class="w-8 px-3 py-2.5">
+                            <input type="checkbox" wire:click="toggleAll" class="checkbox checkbox-xs rounded" {{ $selectAll ? 'checked' : '' }} />
                         </th>
-                        @endif
-                        <th class="px-2 sm:px-3 py-3">Laporan</th>
-                        <th class="hidden sm:table-cell">Pelapor</th>
-                        <th class="hidden lg:table-cell">Kategori</th>
-                        <th class="hidden md:table-cell">Tanggal</th>
-                        <th class="text-center px-1 sm:px-3">Status</th>
-                        <th class="px-2 sm:px-3 text-right">Aksi</th>
+                        <th class="py-2.5">Ticket ID</th>
+                        <th class="py-2.5">Subjek & Lokasi</th>
+                        <th class="py-2.5">Kategori</th>
+                        <th class="py-2.5 text-center">Prioritas</th>
+                        <th class="py-2.5 text-center">Status</th>
+                        <th class="py-2.5 text-center">SLA / Aging</th>
+                        <th class="py-2.5">Pelapor</th>
+                        <th class="py-2.5">Waktu Masuk</th>
+                        <th class="py-2.5 px-3 text-right">Aksi</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-base-200">
+                <tbody class="divide-y divide-slate-100 text-xs">
                     @forelse($pengaduans as $index => $pengaduan)
-                        <tr class="transition-colors cursor-pointer hover:bg-base-200/50 group select-none" 
-                            :class="selectedIds.includes(String({{ $pengaduan->id }})) ? 'bg-blue-50' : ''"
-                            wire:key="{{ $pengaduan->id }}"
-                            @click="bulkMode ? toggle({{ $pengaduan->id }}, {{ $index }}, $event) : $wire.goToDetail(@js($pengaduan->kode_tracking))">
-                            {{-- Checkbox --}}
-                            @if($bulkMode)
-                            <td class="px-2 sm:px-3" @click.stop="">
-                                <input type="checkbox" 
-                                    class="checkbox checkbox-xs" 
+                        @php
+                            $sla = $this->getSlaBadgeData($pengaduan);
+                            $statusMap = [
+                                'menunggu' => ['label' => 'Menunggu', 'class' => 'bg-amber-50 text-amber-700 border-amber-200'],
+                                'diproses' => ['label' => 'Diproses', 'class' => 'bg-sky-50 text-sky-700 border-sky-200'],
+                                'selesai' => ['label' => 'Selesai', 'class' => 'bg-emerald-50 text-emerald-700 border-emerald-200'],
+                                'ditolak' => ['label' => 'Ditolak', 'class' => 'bg-rose-50 text-rose-700 border-rose-200'],
+                            ];
+                            $currStatus = $statusMap[$pengaduan->status] ?? ['label' => $pengaduan->status, 'class' => 'bg-slate-100 text-slate-700 border-slate-200'];
+                            $prioMap = [
+                                'tinggi' => 'bg-rose-50 text-rose-700 border-rose-200',
+                                'sedang' => 'bg-amber-50 text-amber-700 border-amber-200',
+                                'rendah' => 'bg-slate-100 text-slate-600 border-slate-200',
+                            ];
+                            $prioClass = $prioMap[$pengaduan->prioritas] ?? 'bg-slate-100 text-slate-600 border-slate-200';
+                        @endphp
+                        <tr class="transition-colors cursor-pointer hover:bg-blue-50/40 group {{ $index % 2 === 1 ? 'bg-slate-50/40' : 'bg-white' }}"
+                            :class="selectedIds.includes(String({{ $pengaduan->id }})) ? '!bg-blue-50/90' : ''"
+                            wire:key="desktop-{{ $pengaduan->id }}"
+                            @click="$wire.goToDetail(@js($pengaduan->kode_tracking))">
+                            <td class="px-3 py-2" @click.stop="">
+                                <input type="checkbox"
+                                    class="checkbox checkbox-xs rounded"
                                     :checked="selectedIds.includes(String({{ $pengaduan->id }}))"
-                                    @click.stop="toggle({{ $pengaduan->id }}, {{ $index }}, $event)" />
+                                    @click.stop="toggle({{ $pengaduan->id }}, {{ $index }}, $event, true)" />
                             </td>
-                            @endif
-                            {{-- Info Utama --}}
-                            <td class="px-2 sm:px-3 py-2 text-xs">
-                                <div class="flex flex-col">
-                                    <span class="text-[11px] sm:text-[13px] font-bold leading-tight text-base-content line-clamp-1 group-hover:text-primary transition-colors"
-                                        title="{{ $pengaduan->judul }}">
-                                        {{ $pengaduan->judul }}
-                                    </span>
-                                    <div class="flex flex-col gap-0.5 mt-1 sm:hidden">
-                                        <span class="text-[10px] font-medium text-base-content/80 flex items-center gap-1">
-                                            <x-icon name="o-user" class="w-3 h-3" /> {{ $pengaduan->user ? $pengaduan->user->name : ($pengaduan->guest_name ?? 'Guest') }}
+
+                            <td class="py-2 whitespace-nowrap" @click.stop="">
+                                <div class="flex items-center gap-1">
+                                    <a href="{{ route('admin.pengaduan.detail', $pengaduan->kode_tracking) }}" wire:navigate
+                                        class="font-mono text-[11px] font-bold text-primary hover:underline">
+                                        {{ $pengaduan->kode_tracking }}
+                                    </a>
+                                    <button type="button" @click="copyTicket(@js($pengaduan->kode_tracking))"
+                                        class="text-slate-400 hover:text-primary p-0.5 rounded" title="Salin Kode">
+                                        <span x-show="copiedCode !== @js($pengaduan->kode_tracking)">
+                                            <x-icon name="o-clipboard" class="w-3 h-3" />
                                         </span>
-                                        <span class="text-[10px] text-base-content/50 italic flex items-center gap-1">
-                                            <x-icon name="o-clock" class="w-3 h-3" /> {{
-                                            $pengaduan->created_at->format('d/m/y') }} • {{ $pengaduan->kategori?->nama ?? 'Kategori Terhapus' }}
-                                        </span>
-                                    </div>
-                                    <div
-                                        class="hidden sm:block text-[11px] text-base-content/50 max-w-[200px] truncate mt-0.5">
-                                        {{ $pengaduan->deskripsi }}
-                                    </div>
-                                    @if($pengaduan->dukungans_count >= 50)
-                                        <div class="mt-1 flex items-center gap-1">
-                                            <span class="px-1.5 py-0.5 text-[8px] font-black bg-error text-white rounded shadow-sm uppercase flex items-center gap-1 animate-pulse">
-                                                <x-icon name="s-fire" class="w-2.5 h-2.5" /> Mendesak / Suara Rakyat
-                                            </span>
-                                        </div>
-                                    @endif
+                                        <span x-show="copiedCode === @js($pengaduan->kode_tracking)" class="text-emerald-600 font-bold text-[10px]">✓</span>
+                                    </button>
+                                </div>
+                                @if($pengaduan->linked_id)
+                                    <span class="inline-block mt-0.5 px-1.5 py-0 rounded text-[9px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">Rujukan</span>
+                                @endif
+                            </td>
+
+                            <td class="py-2 max-w-[280px]">
+                                <div class="font-bold text-slate-800 truncate group-hover:text-primary transition-colors" title="{{ $pengaduan->judul }}">
+                                    {{ $pengaduan->judul }}
+                                </div>
+                                <div class="text-[11px] text-slate-500 truncate flex items-center gap-1 mt-0.5">
+                                    <x-icon name="o-map-pin" class="w-3 h-3 shrink-0 text-slate-400" />
+                                    <span class="truncate">{{ $pengaduan->lokasi_kejadian ?: '-' }}</span>
                                 </div>
                             </td>
 
-                            {{-- Pelapor --}}
-                            <td class="hidden sm:table-cell py-2">
-                                <div class="text-[12px] font-bold">{{ $pengaduan->user ? $pengaduan->user->name : ($pengaduan->guest_name ?? 'Guest') }}</div>
-                                <div class="text-[11px] text-base-content/50">{{ $pengaduan->user ? 'Warga Terdaftar' : ($pengaduan->guest_wa ?? 'Guest') }}</div>
-                            </td>
-
-                            {{-- Kategori --}}
-                            <td class="hidden lg:table-cell text-[12px] text-base-content/70 py-2">
+                            <td class="py-2 whitespace-nowrap text-slate-700 font-medium">
                                 {{ $pengaduan->kategori?->nama ?? 'N/A' }}
                             </td>
 
-                            {{-- Tanggal --}}
-                            <td class="hidden md:table-cell whitespace-nowrap text-[12px] text-base-content/70 py-2">
-                                {{ $pengaduan->created_at->isoFormat('D MMM YYYY') }}
+                            <td class="py-2 text-center whitespace-nowrap">
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase {{ $prioClass }}">
+                                    {{ $pengaduan->prioritas ?? 'sedang' }}
+                                </span>
+                                @if($pengaduan->dukungans_count >= 50)
+                                    <span class="ml-0.5 inline-flex items-center px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9px] font-black" title="Dukungan warga >= 50">
+                                        🔥 {{ $pengaduan->dukungans_count }}
+                                    </span>
+                                @elseif($pengaduan->dukungans_count > 0)
+                                    <span class="block text-[10px] text-slate-400 mt-0.5">{{ $pengaduan->dukungans_count }} dukungan</span>
+                                @endif
                             </td>
 
-                            {{-- Status --}}
-                            <td class="py-2 text-center">
-                                @php
-                                    $statusMap = [
-                                        'menunggu' => ['label' => 'Menunggu', 'class' => 'badge-warning'],
-                                        'diproses' => ['label' => 'Diproses', 'class' => 'badge-info'],
-                                        'selesai' => ['label' => 'Selesai', 'class' => 'badge-success'],
-                                        'ditolak' => ['label' => 'Ditolak', 'class' => 'badge-error'],
-                                    ];
-                                    $curr = $statusMap[$pengaduan->status] ?? ['label' => $pengaduan->status, 'class' => ''];
-                                @endphp
-
-                                <span class="badge {{ $curr['class'] }} font-bold text-[10px] sm:text-xs px-2 py-1 h-auto min-h-0">
-                                    {{ $curr['label'] }}
+                            <td class="py-2 text-center whitespace-nowrap">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-bold {{ $currStatus['class'] }}">
+                                    {{ $currStatus['label'] }}
                                 </span>
                             </td>
 
-                            {{-- Aksi --}}
+                            <td class="py-2 text-center whitespace-nowrap">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] {{ $sla['badge'] }}">
+                                    {{ $sla['label'] }}
+                                </span>
+                            </td>
+
+                            <td class="py-2 whitespace-nowrap">
+                                <div class="font-semibold text-slate-800">{{ $pengaduan->user ? $pengaduan->user->name : ($pengaduan->guest_name ?? 'Guest') }}</div>
+                                <div class="text-[10px] text-slate-400 font-mono">{{ $pengaduan->user ? ($pengaduan->user->no_wa ?? 'Terdaftar') : ($pengaduan->guest_wa ?? 'Guest') }}</div>
+                            </td>
+
+                            <td class="py-2 whitespace-nowrap text-slate-600 font-mono text-[11px]">
+                                {{ $pengaduan->created_at->format('d/m/y H:i') }}
+                            </td>
+
                             <td class="px-3 py-2 text-right" @click.stop="">
-                                <x-dropdown class="dropdown-end sm:dropdown-left {{ $loop->remaining < 3 ? 'dropdown-top' : '' }}">
+                                <x-dropdown class="dropdown-end {{ $loop->remaining < 3 ? 'dropdown-top' : '' }}">
                                     <x-slot:trigger>
                                         <x-button icon="o-ellipsis-horizontal"
-                                            class="text-white rounded-full shadow-sm btn-primary btn-xs hover:scale-105"
-                                            tooltip="Aksi Laporan" />
+                                            class="btn-ghost border border-slate-200 rounded-lg btn-xs hover:bg-primary hover:text-white"
+                                            tooltip="Aksi Tiket" />
                                     </x-slot:trigger>
 
-                                    <div class="my-0.5 opacity-50 divider mt-0 px-2"><span class="text-[9px] font-bold uppercase tracking-tighter">Update Progres</span></div>
-                                    
+                                    <div class="my-0.5 opacity-50 divider mt-0 px-2"><span class="text-[9px] font-bold uppercase tracking-tighter">Workflow Status</span></div>
+
                                     @if($pengaduan->status === 'menunggu')
                                         <x-menu-item title="Mulai Proses" icon="o-arrow-path" class="font-bold text-info !py-1 text-xs"
                                             wire:click="openUpdateStatusModal({{ $pengaduan->id }}, 'diproses')" />
@@ -333,7 +445,7 @@
                                             wire:click="openUpdateStatusModal({{ $pengaduan->id }}, 'ditolak')" />
                                     @endif
 
-                                    @if($pengaduan->status !== 'selesai' && $pengaduan->status !== 'ditolak')
+                                    @if(!in_array($pengaduan->status, ['selesai', 'ditolak'], true))
                                         <div class="my-0.5 opacity-30 divider mt-0"></div>
                                         <x-menu-item title="Rujuk (Duplikat)" icon="o-document-duplicate" class="font-bold text-primary !py-1 text-xs"
                                             wire:click="openLinkModal({{ $pengaduan->id }})" />
@@ -362,7 +474,7 @@
                                     <div class="my-0.5 opacity-30 divider mt-0"></div>
                                     <x-menu-item title="Cetak Resi" icon="o-printer" class="!py-1 text-xs"
                                         link="{{ route('print.resi', $pengaduan->kode_tracking) }}" external target="_blank" />
-                                    
+
                                     @if($pengaduan->user?->no_wa || $pengaduan->guest_wa)
                                     <x-menu-item title="WhatsApp" icon="o-chat-bubble-left-right" class="text-green-600 font-bold !py-1 text-xs"
                                         link="{{ $pengaduan->generateWaLink() }}" external target="_blank" />
@@ -377,38 +489,82 @@
                             </td>
                         </tr>
                     @empty
-                            <tr>
-                                <td colspan="7" class="py-16 text-center">
-                                    <div class="flex flex-col items-center justify-center gap-2">
-                                        <div class="w-14 h-14 rounded-2xl bg-base-200 flex items-center justify-center mb-1">
-                                            <x-icon name="{{ $search || $statusFilter ? 'o-magnifying-glass' : 'o-inbox' }}" class="w-7 h-7 text-base-content/30" />
-                                        </div>
-                                        <p class="text-sm font-bold text-base-content/50">
-                                            {{ $search || $statusFilter ? 'Tidak ada hasil ditemukan' : 'Belum ada laporan masuk' }}
-                                        </p>
-                                        <p class="text-xs text-base-content/30">
-                                            {{ $search || $statusFilter ? 'Coba ubah kata kunci atau filter status.' : 'Laporan dari warga akan muncul di sini.' }}
-                                        </p>
+                        <tr>
+                            <td colspan="10" class="py-16 text-center">
+                                <div class="flex flex-col items-center justify-center gap-2">
+                                    <div class="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center">
+                                        <x-icon name="o-magnifying-glass" class="w-6 h-6 text-slate-400" />
                                     </div>
-                                </td>
-                            </tr>
+                                    <p class="text-sm font-bold text-slate-600">Tidak ada tiket yang cocok dengan kriteria query</p>
+                                    <button type="button" wire:click="resetFilters" class="btn btn-xs btn-ghost text-primary font-bold">Reset Kriteria</button>
+                                </div>
+                            </td>
+                        </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
-    </div>
 
-    <div class="mt-6 flex justify-center sm:justify-end">
-        <div class="w-full sm:w-auto">
-            {{ $pengaduans->links() }}
+        {{-- Mobile Card List (< md) --}}
+        <div class="md:hidden divide-y divide-slate-100">
+            @forelse($pengaduans as $index => $pengaduan)
+                @php
+                    $sla = $this->getSlaBadgeData($pengaduan);
+                    $statusMap = [
+                        'menunggu' => ['label' => 'Menunggu', 'class' => 'bg-amber-50 text-amber-700 border-amber-200'],
+                        'diproses' => ['label' => 'Diproses', 'class' => 'bg-sky-50 text-sky-700 border-sky-200'],
+                        'selesai' => ['label' => 'Selesai', 'class' => 'bg-emerald-50 text-emerald-700 border-emerald-200'],
+                        'ditolak' => ['label' => 'Ditolak', 'class' => 'bg-rose-50 text-rose-700 border-rose-200'],
+                    ];
+                    $currStatus = $statusMap[$pengaduan->status] ?? ['label' => $pengaduan->status, 'class' => 'bg-slate-100 text-slate-700 border-slate-200'];
+                @endphp
+                <div class="p-3 transition-colors"
+                    :class="selectedIds.includes(String({{ $pengaduan->id }})) ? 'bg-blue-50' : 'bg-white'"
+                    wire:key="mobile-{{ $pengaduan->id }}"
+                    @click="bulkMode ? toggle({{ $pengaduan->id }}, {{ $index }}, $event) : $wire.goToDetail(@js($pengaduan->kode_tracking))">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            @if($bulkMode)
+                                <input type="checkbox" class="checkbox checkbox-xs" :checked="selectedIds.includes(String({{ $pengaduan->id }}))"
+                                    @click.stop="toggle({{ $pengaduan->id }}, {{ $index }}, $event)" />
+                            @endif
+                            <span class="font-mono text-[10px] font-bold text-primary truncate">{{ $pengaduan->kode_tracking }}</span>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <span class="px-1.5 py-0.5 rounded border text-[9px] {{ $sla['badge'] }}">{{ $sla['label'] }}</span>
+                            <span class="px-1.5 py-0.5 rounded border text-[9px] font-bold {{ $currStatus['class'] }}">{{ $currStatus['label'] }}</span>
+                        </div>
+                    </div>
+                    <p class="font-bold text-xs text-slate-900 mt-1 line-clamp-1">{{ $pengaduan->judul }}</p>
+                    <div class="flex items-center justify-between text-[10px] text-slate-500 mt-1">
+                        <span>{{ $pengaduan->user ? $pengaduan->user->name : ($pengaduan->guest_name ?? 'Guest') }} • {{ $pengaduan->kategori?->nama ?? '-' }}</span>
+                        <span>{{ $pengaduan->created_at->format('d/m/y') }}</span>
+                    </div>
+                </div>
+            @empty
+                <div class="py-12 text-center text-xs text-slate-500">Tidak ada tiket ditemukan.</div>
+            @endforelse
+        </div>
+
+        {{-- Footer Pagination --}}
+        <div class="px-3.5 py-3 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2">
+            <div class="text-[11px] text-slate-500 font-medium">
+                @if($pengaduans->total() > 0)
+                    Menampilkan <span class="font-bold text-slate-700">{{ $pengaduans->firstItem() }}–{{ $pengaduans->lastItem() }}</span> dari <span class="font-bold text-slate-700">{{ $pengaduans->total() }}</span> tiket
+                @else
+                    0 tiket ditemukan
+                @endif
+            </div>
+            <div class="w-full sm:w-auto">
+                {{ $pengaduans->links() }}
+            </div>
         </div>
     </div>
 
     <!-- Modal Update Status -->
-    <x-modal wire:model="updateModal" :title="$update_status === 'diproses' && ($selectedPengaduanId ? \App\Models\Pengaduan::find($selectedPengaduanId)->status : '') === 'diproses' ? 'Tambah Update Progres' : 'Perbarui Status Laporan'"
+    <x-modal wire:model="updateModal" :title="$update_status === 'diproses' && ($selectedPengaduanId ? \App\Models\Pengaduan::find($selectedPengaduanId)?->status : '') === 'diproses' ? 'Tambah Update Progres' : 'Perbarui Status Laporan'"
         subtitle="Tambahkan catatan dan foto dokumentasi (opsional) untuk update ini.">
         <x-form wire:submit="saveStatusUpdate">
-
             <div x-data="{
                 uploading: false,
                 async handleFileSelect(event) {
@@ -418,14 +574,14 @@
                     this.uploading = true;
                     try {
                         const compressed = await this.compressImage(files[0], 500, 0.12);
-                        @this.upload('update_foto', compressed, 
-                            () => { this.uploading = false; }, 
+                        @this.upload('update_foto', compressed,
+                            () => { this.uploading = false; },
                             () => { this.uploading = false; alert('Gagal mengunggah foto.'); }
                         );
                     } catch (e) {
                         console.error('Gagal mengompres gambar:', e);
-                        @this.upload('update_foto', files[0], 
-                            () => { this.uploading = false; }, 
+                        @this.upload('update_foto', files[0],
+                            () => { this.uploading = false; },
                             () => { this.uploading = false; alert('Gagal mengunggah foto.'); }
                         );
                     }
@@ -476,10 +632,10 @@
                         Foto Dokumentasi (Opsional)
                     </span>
                 </label>
-                
+
                 <div class="flex items-center gap-3">
                     <input type="file" id="update_foto_input_manager" @change="handleFileSelect" accept="image/*" class="hidden" x-ref="fileInput">
-                    <button type="button" @click="$refs.fileInput.click()" 
+                    <button type="button" @click="$refs.fileInput.click()"
                             class="btn btn-outline btn-sm rounded-xl border-base-300">
                         <x-icon name="o-camera" class="w-4 h-4 mr-1" />
                         Pilih Foto
@@ -497,10 +653,8 @@
                     <progress class="progress progress-primary w-full h-1" value="100" max="100"></progress>
                     <span class="text-[10px] font-bold text-primary animate-pulse">Sedang mengunggah & mengompres...</span>
                 </div>
-                
-                <p class="text-[10px] text-base-content/50">
-                    Lampirkan foto pendukung bila ada.
-                </p>
+
+                <p class="text-[10px] text-base-content/50">Lampirkan foto pendukung bila ada.</p>
             </div>
 
             @if ($update_foto)
@@ -527,7 +681,7 @@
     <x-modal wire:model="linkModal" title="Rujuk ke Laporan Selesai" subtitle="Gunakan fitur ini jika masalah ini merupakan duplikat dan sudah diselesaikan pada laporan lain.">
         <div class="space-y-4">
             <x-input wire:model.live.debounce.300ms="searchLinkedQuery" placeholder="Cari Kode Tracking atau Judul..." icon="o-magnifying-glass" hint="Ketik minimal 3 karakter untuk mencari laporan yang sudah berstatus 'Selesai'." />
-            
+
             <div class="mt-4">
                 @if(strlen($searchLinkedQuery) >= 3)
                     @if(count($linkedReports) > 0)
@@ -538,10 +692,10 @@
                                     <div class="font-mono text-[9px] sm:text-[10px] text-base-content/50 leading-none mb-1">{{ $lr['kode_tracking'] }}</div>
                                     <div class="font-bold text-xs sm:text-sm text-base-content truncate pr-4">{{ $lr['judul'] }}</div>
                                 </div>
-                                <x-button label="Pilih & Selesaikan" 
+                                <x-button label="Pilih & Selesaikan"
                                     icon="o-check"
-                                    wire:click="linkToReport({{ $lr['id'] }})" 
-                                    wire:confirm="Yakin ingin merujuk laporan ini? Status otomatis menjadi Selesai." 
+                                    wire:click="linkToReport({{ $lr['id'] }})"
+                                    wire:confirm="Yakin ingin merujuk laporan ini? Status otomatis menjadi Selesai."
                                     class="btn-xs sm:btn-sm btn-primary text-white font-bold rounded-xl sm:w-auto w-full" />
                             </div>
                             @endforeach
@@ -559,27 +713,23 @@
         </x-slot:actions>
     </x-modal>
 
-    {{-- Bulk Action Floating Bar --}}
+    {{-- Bulk Action Floating Bar (Mobile) --}}
     @if(count($selectedIds) > 0)
-    <div class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 animate-in fade-in slide-in-from-bottom-4 duration-300 w-auto max-w-[95vw]">
-        <div class="bg-base-100 border border-primary/20 shadow-2xl rounded-full p-1.5 sm:p-2 sm:pl-4 flex items-center gap-2 sm:gap-4 backdrop-blur-md bg-opacity-90">
-            <div class="flex items-center gap-2 px-1 sm:px-0">
-                <div class="bg-primary text-primary-content text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shrink-0">
-                    {{ count($selectedIds) }}
-                </div>
-                <span class="hidden sm:inline text-xs font-bold text-base-content/80 whitespace-nowrap">Laporan terpilih</span>
+    <div class="md:hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-auto max-w-[95vw]">
+        <div class="bg-base-100 border border-primary/20 shadow-2xl rounded-full p-1.5 flex items-center gap-2 backdrop-blur-md bg-opacity-90">
+            <div class="bg-primary text-primary-content text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center shrink-0">
+                {{ count($selectedIds) }}
             </div>
-            <div class="h-5 sm:h-6 w-px bg-base-200"></div>
-            <div class="flex items-center gap-1.5 sm:gap-2 pr-0.5 sm:pr-1">
+            <div class="flex items-center gap-1.5">
                 <template x-if="canBulkRefer">
-                    <x-button label="Rujuk" icon="o-document-duplicate" 
-                        class="btn-xs sm:btn-sm btn-primary text-white rounded-full font-bold shadow-sm"
+                    <x-button label="Rujuk" icon="o-document-duplicate"
+                        class="btn-xs btn-primary text-white rounded-full font-bold shadow-sm"
                         wire:click="openLinkModal" />
                 </template>
-                <x-button label="WA" icon="o-chat-bubble-left-right" 
-                    class="btn-xs sm:btn-sm bg-green-500 !text-white rounded-full font-bold shadow-sm border-0 hover:bg-green-600"
+                <x-button label="WA" icon="o-chat-bubble-left-right"
+                    class="btn-xs bg-green-500 !text-white rounded-full font-bold shadow-sm border-0 hover:bg-green-600"
                     wire:click="startWaBlast" />
-                <x-button icon="o-x-mark" class="btn-sm btn-ghost btn-circle" wire:click="$set('selectedIds', [])" />
+                <x-button icon="o-x-mark" class="btn-xs btn-ghost btn-circle" wire:click="$set('selectedIds', [])" />
             </div>
         </div>
     </div>
@@ -590,7 +740,7 @@
         <div class="text-center py-4">
             @if(!empty($waBlastQueue))
                 @php $current = $waBlastQueue[$waBlastCurrentIndex]; @endphp
-                
+
                 <div class="mb-6">
                     <div class="text-[10px] font-black text-primary uppercase tracking-widest mb-2">PROGRES PENGIRIMAN</div>
                     <div class="flex items-center justify-center gap-2">
@@ -617,7 +767,7 @@
                         <x-icon name="o-paper-airplane" class="w-5 h-5 mr-2" />
                         BUKA WHATSAPP & LANJUT
                     </a>
-                    
+
                     <x-button label="Lewati / Selesai" wire:click="nextWaBlast" class="btn-ghost text-base-content/40 font-bold" />
                 </div>
             @endif

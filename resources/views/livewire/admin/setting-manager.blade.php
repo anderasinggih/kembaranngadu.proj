@@ -44,7 +44,7 @@
     </div>
 
     <div class="pb-4 border shadow-sm bg-base-100 rounded-2xl border-base-200 p-6 md:p-8">
-        <x-form wire:submit="saveSettings" autocomplete="off">
+        <x-form wire:submit="saveSettings" autocomplete="off" novalidate>
             
             {{-- Tab Umum: SOP --}}
             <div class="{{ $activeTab === 'umum' ? 'block' : 'hidden' }}">

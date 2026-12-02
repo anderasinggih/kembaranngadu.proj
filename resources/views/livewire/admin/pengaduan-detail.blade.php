@@ -1,353 +1,480 @@
-<div class="w-full max-w-full mx-auto px-2 sm:px-3 lg:px-4 py-3 sm:py-4 text-base-content">
+<div class="w-full max-w-full mx-auto px-2 sm:px-3 lg:px-4 py-3 sm:py-4 text-base-content"
+    x-data="{
+        copied: false,
+        copyTicket(code) {
+            navigator.clipboard?.writeText(code);
+            this.copied = true;
+            setTimeout(() => this.copied = false, 1500);
+        }
+    }">
 
-    {{-- Breadcrumb + Action Bar --}}
-    <div class="mb-3 px-3 sm:px-0 sm:mb-5 flex items-center justify-between flex-wrap gap-2">
-        <div class="flex items-center gap-1 text-xs font-semibold text-base-content/50">
-            <a href="{{ route('admin.pengaduan') }}" wire:navigate class="hover:text-primary transition-colors">Daftar Laporan</a>
-            <x-icon name="o-chevron-right" class="w-3 h-3" />
-            <span class="text-base-content/80 truncate max-w-[200px]">{{ Str::limit($this->pengaduan->judul, 30) }}</span>
+    {{-- OWS Top Ticket Operation Bar --}}
+    <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-3 sm:p-4 mb-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            {{-- Left: Back + Ticket ID + Badges + Title --}}
+            <div class="min-w-0 space-y-1.5">
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <a href="{{ route('admin.pengaduan') }}" wire:navigate
+                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold transition-colors">
+                        <x-icon name="o-arrow-left" class="w-3.5 h-3.5" /> Common Query
+                    </a>
+                    <span class="text-slate-300">/</span>
+                    <span class="font-mono font-black text-primary text-xs sm:text-sm">{{ $this->pengaduan->kode_tracking }}</span>
+                    <button type="button" @click="copyTicket(@js($this->pengaduan->kode_tracking))"
+                        class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-slate-200 text-[10px] font-semibold text-slate-500 hover:text-primary hover:border-primary/40">
+                        <span x-show="!copied">Salin ID</span>
+                        <span x-show="copied" class="text-emerald-600 font-bold">Tersalin ✓</span>
+                    </button>
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-bold {{ $statusBadge['class'] }}">
+                        {{ $statusBadge['label'] }}
+                    </span>
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase {{ $priorityBadge['class'] }}">
+                        {{ $priorityBadge['label'] }}
+                    </span>
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] {{ $sla['badge'] }}">
+                        {{ $sla['label'] }}
+                    </span>
+                </div>
+                <h1 class="text-base sm:text-xl font-black text-slate-900 leading-snug">
+                    {{ $this->pengaduan->judul }}
+                </h1>
+            </div>
+
+            {{-- Right: OWS Direct Workflow Toolbar --}}
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                @if($this->pengaduan->status === 'menunggu')
+                    <button type="button" wire:click="openUpdateStatusModal('diproses')"
+                        class="btn btn-xs sm:btn-sm btn-info text-white rounded-lg font-bold shadow-sm">
+                        <x-icon name="o-play" class="w-3.5 h-3.5" /> Proses Tiket
+                    </button>
+                    <button type="button" wire:click="openUpdateStatusModal('ditolak')"
+                        class="btn btn-xs sm:btn-sm btn-outline btn-error rounded-lg font-bold">
+                        <x-icon name="o-x-circle" class="w-3.5 h-3.5" /> Tolak
+                    </button>
+                @elseif($this->pengaduan->status === 'diproses')
+                    <button type="button" wire:click="openUpdateStatusModal('selesai')"
+                        class="btn btn-xs sm:btn-sm btn-success text-white rounded-lg font-bold shadow-sm">
+                        <x-icon name="o-check-circle" class="w-3.5 h-3.5" /> Selesaikan
+                    </button>
+                    <button type="button" wire:click="openUpdateStatusModal('diproses')"
+                        class="btn btn-xs sm:btn-sm btn-outline btn-info rounded-lg font-bold">
+                        <x-icon name="o-pencil" class="w-3.5 h-3.5" /> + Progres
+                    </button>
+                    <button type="button" wire:click="openUpdateStatusModal('menunggu')"
+                        class="btn btn-xs sm:btn-sm btn-ghost border border-slate-200 rounded-lg font-semibold">
+                        Batalkan
+                    </button>
+                @elseif($this->pengaduan->status === 'selesai')
+                    <button type="button" wire:click="openUpdateStatusModal('diproses')"
+                        class="btn btn-xs sm:btn-sm btn-outline btn-info rounded-lg font-bold">
+                        <x-icon name="o-arrow-path" class="w-3.5 h-3.5" /> Buka Kembali
+                    </button>
+                @elseif($this->pengaduan->status === 'ditolak')
+                    <button type="button" wire:click="openUpdateStatusModal('menunggu')"
+                        class="btn btn-xs sm:btn-sm btn-outline btn-warning rounded-lg font-bold">
+                        <x-icon name="o-arrow-path" class="w-3.5 h-3.5" /> Pulihkan
+                    </button>
+                @endif
+
+                @if(!in_array($this->pengaduan->status, ['selesai', 'ditolak'], true))
+                    <button type="button" wire:click="$set('linkModal', true)"
+                        class="btn btn-xs sm:btn-sm btn-outline btn-primary rounded-lg font-bold">
+                        <x-icon name="o-document-duplicate" class="w-3.5 h-3.5" /> Rujuk
+                    </button>
+                @endif
+
+                <div class="hidden sm:block h-5 w-px bg-slate-200 mx-0.5"></div>
+
+                <a href="{{ route('print.resi', $this->pengaduan->kode_tracking) }}" target="_blank"
+                    class="btn btn-xs sm:btn-sm btn-ghost border border-slate-300 text-slate-700 rounded-lg font-semibold">
+                    <x-icon name="o-printer" class="w-3.5 h-3.5" /> Resi
+                </a>
+
+                @if($this->pengaduan->user?->no_wa || $this->pengaduan->guest_wa)
+                    <a href="{{ $this->pengaduan->generateWaLink() }}" target="_blank"
+                        class="btn btn-xs sm:btn-sm bg-emerald-600 hover:bg-emerald-700 text-white border-0 rounded-lg font-bold">
+                        <x-icon name="o-chat-bubble-left-right" class="w-3.5 h-3.5" /> WA
+                    </a>
+                @endif
+
+                <button type="button"
+                    onclick="nativeShare({{ json_encode('LAPORAN: ' . $this->pengaduan->judul) }}, {{ json_encode('📢 Bantu dukung laporan warga ini agar segera ditindaklanjuti melalui aplikasi Kembaran Ngadu.') }}, {{ json_encode(route('pengaduan.feed-detail', $this->pengaduan->kode_tracking)) }})"
+                    class="btn btn-xs sm:btn-sm btn-ghost border border-slate-300 text-slate-700 rounded-lg font-semibold">
+                    <x-icon name="o-share" class="w-3.5 h-3.5" />
+                </button>
+            </div>
         </div>
 
-        {{-- Aksi Status Admin (Dropdown) - Sequential Flow --}}
-        <x-dropdown class="dropdown-end z-[50]">
-            <x-slot:trigger>
-                <x-button icon="o-ellipsis-vertical"
-                    class="btn-primary btn-outline shadow-sm rounded-xl shrink-0 btn-sm sm:btn-md" label="Update Status" />
-            </x-slot:trigger>
+        {{-- OWS Horizontal Lifecycle Process Stepper --}}
+        @php
+            $status = $this->pengaduan->status;
+            $steps = [
+                ['label' => '1. Ticket Created', 'sub' => 'Masuk Antrean', 'active' => true, 'current' => $status === 'menunggu'],
+                ['label' => '2. Verification', 'sub' => 'Validasi Petugas', 'active' => in_array($status, ['diproses', 'selesai', 'ditolak'], true), 'current' => false],
+                ['label' => '3. In Progress', 'sub' => 'Penanganan Lapangan', 'active' => in_array($status, ['diproses', 'selesai'], true), 'current' => $status === 'diproses'],
+                ['label' => '4. Resolved', 'sub' => 'Selesai & Rating', 'active' => $status === 'selesai', 'current' => $status === 'selesai'],
+            ];
+            if ($status === 'ditolak') {
+                $steps[2] = ['label' => '3. Rejected / Closed', 'sub' => 'Laporan Ditolak', 'active' => true, 'current' => true, 'error' => true];
+                unset($steps[3]);
+            }
+        @endphp
 
-            <div class="my-0.5 opacity-50 divider mt-0 px-2"><span class="text-[9px] font-bold uppercase tracking-tighter">Update Progres</span></div>
-
-            @if($this->pengaduan->status === 'menunggu')
-                <x-menu-item title="Mulai Proses" icon="o-arrow-path" class="font-bold text-info !py-1 text-xs"
-                    wire:click="openUpdateStatusModal('diproses')" />
-                <x-menu-item title="Tolak Laporan" icon="o-x-circle" class="text-error !py-1 text-xs"
-                    wire:click="openUpdateStatusModal('ditolak')" />
-            @endif
-
-            @if($this->pengaduan->status !== 'selesai' && $this->pengaduan->status !== 'ditolak')
-                <div class="my-0.5 opacity-30 divider mt-0"></div>
-                <x-menu-item title="Rujuk (Duplikat)" icon="o-document-duplicate" class="font-bold text-primary !py-1 text-xs"
-                    wire:click="$set('linkModal', true)" />
-            @endif
-
-            @if($this->pengaduan->status === 'diproses')
-                <div class="my-0.5 opacity-30 divider mt-0"></div>
-                <x-menu-item title="Tambah Progres" icon="o-pencil" class="font-bold text-info !py-1 text-xs"
-                    wire:click="openUpdateStatusModal('diproses')" />
-                <x-menu-item title="Selesaikan" icon="o-check-circle" class="font-bold text-success !py-1 text-xs"
-                    wire:click="openUpdateStatusModal('selesai')" />
-                <x-menu-item title="Batalkan" icon="o-clock" class="!py-1 text-xs"
-                    wire:click="openUpdateStatusModal('menunggu')" />
-            @endif
-
-            @if($this->pengaduan->status === 'selesai')
-                <x-menu-item title="Buka Kembali" icon="o-arrow-path" class="!py-1 text-xs"
-                    wire:click="openUpdateStatusModal('diproses')" />
-            @endif
-
-            @if($this->pengaduan->status === 'ditolak')
-                <x-menu-item title="Pulihkan" icon="o-clock" class="!py-1 text-xs"
-                    wire:click="openUpdateStatusModal('menunggu')" />
-            @endif
-
-            <div class="my-0.5 opacity-30 divider mt-0"></div>
-            <x-menu-item title="Cetak Resi" icon="o-printer" class="!py-1 text-xs"
-                link="{{ route('print.resi', $this->pengaduan->kode_tracking) }}" external target="_blank" />
-            <div class="my-0.5 opacity-30 divider mt-0"></div>
-            <x-menu-item title="Bagikan Laporan" icon="o-share" class="!py-1 text-xs"
-                onclick="nativeShare({{ json_encode('LAPORAN: ' . $this->pengaduan->judul) }}, {{ json_encode('📢 Bantu dukung laporan warga ini agar segera ditindaklanjuti melalui aplikasi Kembaran Ngadu.') }}, {{ json_encode(route('pengaduan.feed-detail', $this->pengaduan->kode_tracking)) }})" />
-        </x-dropdown>
+        <div class="mt-3 pt-3 border-t border-slate-100">
+            <div class="grid grid-cols-2 sm:grid-cols-{{ count($steps) }} gap-2">
+                @foreach($steps as $idx => $step)
+                    <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border text-xs
+                        {{ !empty($step['error'])
+                            ? 'bg-rose-50 border-rose-200 text-rose-800'
+                            : ($step['current']
+                                ? 'bg-primary/10 border-primary/30 text-primary'
+                                : ($step['active']
+                                    ? 'bg-emerald-50/70 border-emerald-200 text-emerald-800'
+                                    : 'bg-slate-50 border-slate-200 text-slate-400')) }}">
+                        <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black shrink-0
+                            {{ !empty($step['error'])
+                                ? 'bg-rose-600 text-white'
+                                : ($step['current']
+                                    ? 'bg-primary text-white'
+                                    : ($step['active']
+                                        ? 'bg-emerald-600 text-white'
+                                        : 'bg-slate-200 text-slate-500')) }}">
+                            {{ $step['active'] ? (!empty($step['error']) ? '✕' : '✓') : ($idx + 1) }}
+                        </span>
+                        <div class="min-w-0">
+                            <p class="font-bold leading-tight truncate">{{ $step['label'] }}</p>
+                            <p class="text-[10px] opacity-75 truncate">{{ $step['sub'] }}</p>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
     </div>
+
+    {{-- Alerts --}}
+    @if (session()->has('success'))
+        <x-alert icon="o-check-circle" class="mb-4 shadow-sm alert-success rounded-xl py-2 px-3 text-xs sm:text-sm">
+            {{ session('success') }}
+        </x-alert>
+    @endif
 
     {{-- WA Notifikasi Banner --}}
     @if($waLink)
-    <div class="mx-3 sm:mx-0 mb-4 p-3 sm:p-4 rounded-2xl bg-green-50 border border-green-200 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-green-500 flex items-center justify-center shrink-0">
-                <svg class="w-5 h-5 fill-white" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.123.554 4.114 1.52 5.843L.057 23.535a.5.5 0 0 0 .607.607l5.696-1.462A11.935 11.935 0 0 0 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22c-1.923 0-3.716-.52-5.253-1.428l-.376-.222-3.904 1.002 1.003-3.776-.244-.389A9.96 9.96 0 0 1 2 12c0-5.514 4.486-10 10-10s10 4.486 10 10-4.486 10-10 10z"/></svg>
+    <div class="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3 shadow-sm">
+        <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center shrink-0">
+                <x-icon name="o-chat-bubble-left-right" class="w-4 h-4 text-white" />
             </div>
             <div>
-                <p class="text-sm font-bold text-green-800">Status berhasil diperbarui!</p>
-                <p class="text-xs text-green-600">Kirim notifikasi ke pelapor via WhatsApp?</p>
+                <p class="text-xs font-bold text-emerald-900">Status tiket berhasil diperbarui!</p>
+                <p class="text-[11px] text-emerald-700">Kirim notifikasi update ke pelapor via WhatsApp?</p>
             </div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-            <a href="{{ $waLink }}" target="_blank"
-                class="btn btn-sm bg-green-500 hover:bg-green-600 text-white border-0 rounded-xl font-bold">
-                Kirim WA
-            </a>
-            <button wire:click="clearWaLink" class="btn btn-sm btn-ghost rounded-xl">✕</button>
+            <a href="{{ $waLink }}" target="_blank" class="btn btn-xs bg-emerald-600 hover:bg-emerald-700 text-white border-0 rounded-lg font-bold">Kirim WA</a>
+            <button wire:click="clearWaLink" class="btn btn-xs btn-ghost rounded-lg text-emerald-800">✕</button>
         </div>
     </div>
     @endif
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-0 sm:gap-6 lg:gap-8">
+    {{-- OWS 2-Column Split Workspace --}}
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
 
-        {{-- Kolom Kiri: Detil Laporan (Replicated from Public View) --}}
-        <div class="lg:col-span-2 space-y-4 sm:space-y-6">
+        {{-- Left Main Workspace (8 cols) --}}
+        <div class="xl:col-span-8 space-y-4">
 
-            {{-- Card Utama --}}
-            <div class="bg-base-100 sm:rounded-2xl sm:shadow-sm border-y sm:border border-base-200 overflow-hidden">
-                <div class="py-4 px-3 sm:p-6 sm:px-0 md:p-8 space-y-4 sm:space-y-6">
+            {{-- Section 1: OWS Structured Ticket Attributes Table --}}
+            <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+                <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <h2 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                        <x-icon name="o-document-text" class="w-4 h-4 text-primary" /> Ticket Basic Information
+                    </h2>
+                    <span class="text-[11px] text-slate-400 font-mono">Created: {{ $this->pengaduan->created_at->format('d M Y, H:i') }} WIB</span>
+                </div>
 
-                    {{-- Header Laporan --}}
-                    <div>
-                        <div class="flex items-center justify-between gap-3 mb-3 sm:mb-4">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span
-                                    class="px-2 sm:px-3 py-1 sm:py-1.5 rounded-md sm:rounded-lg bg-base-200 text-primary font-bold text-[10px] sm:text-xs">
-                                    {{ $this->pengaduan->kategori?->nama ?? 'Kategori Terhapus' }}
-                                </span>
-
-                                @if($this->pengaduan->status == 'menunggu')
-                                <x-badge value="Menunggu"
-                                    class="badge-warning font-bold sm:shadow-sm text-[10px] sm:text-xs px-2 py-1 h-auto min-h-0" />
-                                @elseif($this->pengaduan->status == 'diproses')
-                                <x-badge value="Diproses"
-                                    class="badge-info font-bold sm:shadow-sm text-[10px] sm:text-xs px-2 py-1 h-auto min-h-0" />
-                                @elseif($this->pengaduan->status == 'selesai')
-                                <x-badge value="Selesai"
-                                    class="badge-success font-bold sm:shadow-sm text-[10px] sm:text-xs px-2 py-1 h-auto min-h-0" />
-                                @elseif($this->pengaduan->status == 'ditolak')
-                                <x-badge value="Ditolak"
-                                    class="badge-error font-bold sm:shadow-sm text-[10px] sm:text-xs px-2 py-1 h-auto min-h-0" />
-                                @endif
-
-                                <x-badge value="{{ ucfirst($this->pengaduan->prioritas) }}"
-                                    class="{{ $this->pengaduan->prioritas == 'tinggi' ? 'badge-error' : ($this->pengaduan->prioritas == 'sedang' ? 'badge-info' : 'badge-success') }} font-black sm:shadow-sm text-[10px] sm:text-xs px-2 py-1 h-auto min-h-0" />
-
-
-                            </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-100 text-xs">
+                    <div class="divide-y divide-slate-100">
+                        <div class="grid grid-cols-3 px-4 py-2.5">
+                            <span class="text-slate-500 font-semibold">Ticket ID</span>
+                            <span class="col-span-2 font-mono font-bold text-slate-900">{{ $this->pengaduan->kode_tracking }}</span>
                         </div>
+                        <div class="grid grid-cols-3 px-4 py-2.5">
+                            <span class="text-slate-500 font-semibold">Kategori</span>
+                            <span class="col-span-2 font-bold text-primary">{{ $this->pengaduan->kategori?->nama ?? 'Kategori Terhapus' }}</span>
+                        </div>
+                        <div class="grid grid-cols-3 px-4 py-2.5">
+                            <span class="text-slate-500 font-semibold">Lokasi Kejadian</span>
+                            <span class="col-span-2 text-slate-800 font-medium">
+                                {{ $this->pengaduan->lokasi_kejadian ?: '-' }}
+                                @if($this->pengaduan->latitude)
+                                    <a href="https://maps.google.com/?q={{ $this->pengaduan->latitude }},{{ $this->pengaduan->longitude }}" target="_blank" class="ml-1 text-primary font-bold hover:underline">Maps ↗</a>
+                                @endif
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-3 px-4 py-2.5">
+                            <span class="text-slate-500 font-semibold">Tanggal Kejadian</span>
+                            <span class="col-span-2 text-slate-800 font-medium">{{ $this->pengaduan->tanggal_kejadian ? $this->pengaduan->tanggal_kejadian->format('d F Y') : '-' }}</span>
+                        </div>
+                    </div>
 
-                        <h1
-                            class="text-lg sm:text-2xl md:text-3xl lg:text-4xl font-black leading-tight text-base-content mb-2 sm:mb-4">
-                            {{ $this->pengaduan->judul }}
-                        </h1>
-
-                        <div class="flex flex-wrap items-center gap-2 sm:gap-3 mt-4">
-                            {{-- Pelapor --}}
-                            <div class="flex items-center gap-2 px-2.5 py-1 sm:px-3 sm:py-1.5 bg-base-200/50 border border-base-200 rounded-lg">
-                                @if($this->pengaduan->is_anonymous)
-                                    <div class="avatar placeholder">
-                                        <div class="bg-base-300 text-base-content/50 rounded-full w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center">
-                                            <span class="text-[8px] font-black">AN</span>
-                                        </div>
-                                    </div>
-                                    <span class="text-[11px] sm:text-xs font-bold text-base-content/70">Anonim ({{ $this->pengaduan->user ? $this->pengaduan->user->name : ($this->pengaduan->guest_name ?? 'Guest') }})</span>
+                    <div class="divide-y divide-slate-100">
+                        <div class="grid grid-cols-3 px-4 py-2.5">
+                            <span class="text-slate-500 font-semibold">Prioritas</span>
+                            <span class="col-span-2 font-bold uppercase text-slate-800">{{ $priorityBadge['label'] }}</span>
+                        </div>
+                        <div class="grid grid-cols-3 px-4 py-2.5">
+                            <span class="text-slate-500 font-semibold">Dukungan Warga</span>
+                            <span class="col-span-2 font-bold text-slate-800">{{ $this->pengaduan->dukungans()->count() }} dukungan</span>
+                        </div>
+                        <div class="grid grid-cols-3 px-4 py-2.5">
+                            <span class="text-slate-500 font-semibold">Visibilitas / Privasi</span>
+                            <span class="col-span-2 text-slate-800">
+                                {{ $this->pengaduan->is_private ? 'Privat (Internal)' : 'Publik' }}
+                                @if($this->pengaduan->is_anonymous) · <span class="font-semibold text-amber-700">Anonim</span> @endif
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-3 px-4 py-2.5">
+                            <span class="text-slate-500 font-semibold">Tiket Rujukan</span>
+                            <span class="col-span-2">
+                                @if($this->pengaduan->linked_id && $this->pengaduan->linkedReport)
+                                    <a href="{{ route('admin.pengaduan.detail', $this->pengaduan->linkedReport->kode_tracking) }}" wire:navigate
+                                        class="font-mono font-bold text-primary hover:underline">
+                                        {{ $this->pengaduan->linkedReport->kode_tracking }} ↗
+                                    </a>
                                 @else
-                                    @if($this->pengaduan->user)
-                                        <x-user-avatar :user="$this->pengaduan->user" size="w-5 h-5 sm:w-6 sm:h-6" />
-                                        <span class="text-[11px] sm:text-xs font-bold text-base-content/70">{{ $this->pengaduan->user->name }}</span>
-                                    @else
-                                        <div class="avatar placeholder">
-                                            <div class="bg-base-300 text-base-content/50 rounded-full w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center">
-                                                <x-icon name="o-user" class="w-3.5 h-3.5" />
-                                            </div>
-                                        </div>
-                                        <span class="text-[11px] sm:text-xs font-bold text-base-content/70">{{ $this->pengaduan->guest_name ?? 'Guest' }} (Guest)</span>
-                                    @endif
+                                    <span class="text-slate-400">-</span>
                                 @endif
-                            </div>
-
-                            {{-- Waktu Lapor --}}
-                            <div class="flex items-center gap-1.5 px-2.5 py-1 sm:px-3 sm:py-1.5 bg-base-200/50 border border-base-200 rounded-lg text-base-content/60" title="Dilaporkan: {{ $this->pengaduan->created_at->format('d M Y, H:i') }}">
-                                <x-icon name="o-clock" class="w-3.5 h-3.5 sm:w-4 sm:h-4 opacity-70" />
-                                <span class="text-[11px] sm:text-xs font-semibold">{{ $this->pengaduan->created_at->diffForHumans() }}</span>
-                            </div>
-
-                            {{-- Kode Tracking --}}
-                            <div class="flex items-center gap-1.5 px-2.5 py-1 sm:px-3 sm:py-1.5 bg-base-200/50 border border-base-200 rounded-lg text-base-content/60">
-                                <x-icon name="o-qr-code" class="w-3.5 h-3.5 sm:w-4 sm:h-4 opacity-70" />
-                                <span class="text-[11px] sm:text-xs font-mono font-bold tracking-wide">{{ $this->pengaduan->kode_tracking }}</span>
-                            </div>
-
-                            @if($this->pengaduan->linked_id)
-                            <a href="{{ route('admin.pengaduan.detail', $this->pengaduan->linkedReport->kode_tracking) }}" target="_blank" class="flex items-center gap-1.5 px-2.5 py-1 sm:px-3 sm:py-1.5 bg-blue-50 border border-blue-100 rounded-lg text-[#0085ff] hover:bg-primary hover:text-white transition-colors">
-                                <x-icon name="o-link" class="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                                <span class="text-[11px] sm:text-xs font-bold tracking-wide">Dirujuk: {{ $this->pengaduan->linkedReport->kode_tracking }}</span>
-                            </a>
-                            @endif
+                            </span>
                         </div>
                     </div>
+                </div>
+            </div>
 
-                    {{-- Progress Tracker --}}
-                    @php
-                        $status = $this->pengaduan->status;
-                        $steps = [
-                            ['id' => 'terkirim', 'label' => 'Terkirim', 'icon' => 'o-paper-airplane', 'active' => true],
-                            ['id' => 'verifikasi', 'label' => 'Verifikasi', 'icon' => 'o-magnifying-glass', 'active' => in_array($status, ['diproses', 'selesai', 'ditolak'])],
-                            ['id' => 'proses', 'label' => 'Diproses', 'icon' => 'o-arrow-path', 'active' => in_array($status, ['diproses', 'selesai'])],
-                            ['id' => 'selesai', 'label' => 'Selesai', 'icon' => 'o-check-badge', 'active' => $status == 'selesai'],
-                        ];
-                        if($status == 'ditolak') {
-                            $steps[2] = ['id' => 'ditolak', 'label' => 'Ditolak', 'icon' => 'o-x-circle', 'active' => true, 'error' => true];
-                            unset($steps[3]);
-                        }
-                    @endphp
+            {{-- Section 2: Problem Description, Expectation & Evidence Media --}}
+            <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+                <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200">
+                    <h2 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                        <x-icon name="o-clipboard-document-list" class="w-4 h-4 text-primary" /> Problem Description &amp; Evidence
+                    </h2>
+                </div>
 
-                    <div class="py-4 border-y border-base-200/50 mb-6 mt-2">
-                        <div class="flex items-center justify-between w-full max-w-xl mx-auto px-2">
-                            @foreach($steps as $index => $step)
-                                <div class="flex flex-col items-center flex-1 relative">
-                                    @if($index < count($steps) - 1)
-                                        <div class="absolute left-1/2 top-4 w-full h-[2px] {{ isset($steps[$index+1]) && $steps[$index+1]['active'] ? 'bg-success' : 'bg-base-300' }} -z-0"></div>
-                                    @endif
-
-                                    <div class="w-8 h-8 rounded-full flex items-center justify-center shadow-sm relative z-10
-                                        {{ $step['active'] ? (isset($step['error']) ? 'bg-error text-white' : 'bg-success text-white') : 'bg-base-200 text-base-content/30' }}">
-                                        <x-icon name="{{ $step['icon'] }}" class="w-4 h-4" />
-                                    </div>
-                                    <span class="text-[9px] sm:text-[10px] font-black mt-2
-                                        {{ $step['active'] ? (isset($step['error']) ? 'text-error' : 'text-success') : 'text-base-content/40' }}">
-                                        {{ $step['label'] }}
-                                    </span>
-                                </div>
-                            @endforeach
-                        </div>
-                    </div>
-
-                    @if($this->pengaduan->foto_bukti && count($this->pengaduan->foto_bukti) > 0)
-                    <div class="mt-4 sm:mt-8">
-                        <span class="text-[9px] sm:text-[10px] font-black text-base-content/40 mb-2 sm:mb-3 ml-1">
-                            Lampiran Foto Bukti ({{ count($this->pengaduan->foto_bukti) }})
-                        </span>
-
-                        <div class="relative group">
-                            <div class="carousel w-full snap-x snap-mandatory overflow-x-auto scroll-smooth sm:rounded-2xl bg-base-200 sm:border border-base-200 no-scrollbar" id="carousel-admin">
-                                @foreach($this->pengaduan->foto_bukti as $index => $foto)
-                                <div id="admin-slide{{ $index }}" class="carousel-item relative w-full snap-start flex justify-center items-center bg-black/5" style="aspect-ratio: 3/4;">
-                                    <img src="{{ Storage::url($foto) }}" 
-                                         class="absolute inset-0 w-full h-full object-cover transition duration-500 cursor-zoom-in"
-                                         wire:click="openPreview('{{ Storage::url($foto) }}')">
-                                    <div class="absolute bottom-4 right-4 bg-black/60 text-white text-[10px] px-2.5 py-1 rounded-full font-bold backdrop-blur-md border border-white/10">
-                                        {{ $index + 1 }} / {{ count($this->pengaduan->foto_bukti) }}
-                                    </div>
-                                </div>
-                                @endforeach
-                            </div>
-
-                            @if(count($this->pengaduan->foto_bukti) > 1)
-                            <div class="absolute inset-y-0 left-0 flex items-center pl-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                <button onclick="document.getElementById('carousel-admin').scrollBy({left: -document.getElementById('carousel-admin').offsetWidth, behavior: 'smooth'})" class="btn btn-circle btn-xs sm:btn-sm bg-white/20 backdrop-blur-md border-none text-white hover:bg-white/40">❮</button>
-                            </div>
-                            <div class="absolute inset-y-0 right-0 flex items-center pr-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                <button onclick="document.getElementById('carousel-admin').scrollBy({left: document.getElementById('carousel-admin').offsetWidth, behavior: 'smooth'})" class="btn btn-circle btn-xs sm:btn-sm bg-white/20 backdrop-blur-md border-none text-white hover:bg-white/40">❯</button>
-                            </div>
-                            @endif
-                        </div>
-                    </div>
-                    @endif
-
-                    {{-- Konteks Laporan: Lokasi & Waktu Kejadian --}}
-                    @if($this->pengaduan->lokasi_kejadian || $this->pengaduan->tanggal_kejadian)
-                        <div class="bg-base-200/30 p-3.5 sm:p-5 rounded-xl sm:rounded-2xl border border-base-200 flex flex-col sm:flex-row gap-4 sm:gap-6 mt-4">
-                            @if($this->pengaduan->lokasi_kejadian)
-                            <div class="flex-1 flex items-start gap-3">
-                                <div class="p-2 bg-error/10 rounded-lg text-error shrink-0">
-                                    <x-icon name="o-map-pin" class="w-4 h-4 sm:w-5 sm:h-5" />
-                                </div>
-                                <div class="min-w-0">
-                                    <span class="text-[10px] font-black uppercase text-base-content/40 block mb-0.5">Lokasi Terkait</span>
-                                    <p class="text-xs sm:text-[13px] font-bold text-base-content leading-snug">
-                                        {{ $this->pengaduan->lokasi_kejadian }}
-                                    </p>
-                                    @if($this->pengaduan->latitude)
-                                        <a href="https://maps.google.com/?q={{ $this->pengaduan->latitude }},{{ $this->pengaduan->longitude }}"
-                                            target="_blank"
-                                            class="text-primary hover:underline text-[10px] sm:text-xs mt-1.5 inline-flex items-center gap-1 font-bold">
-                                            Buka di Peta <x-icon name="o-arrow-top-right-on-square" class="w-3 h-3" />
-                                        </a>
-                                    @endif
-                                </div>
-                            </div>
-                            @endif
-
-                            @if($this->pengaduan->tanggal_kejadian)
-                            {{-- Divider on desktop --}}
-                            @if($this->pengaduan->lokasi_kejadian)
-                                <div class="hidden sm:block w-px bg-base-200"></div>
-                            @endif
-                            <div class="flex-1 flex items-start gap-3">
-                                <div class="p-2 bg-warning/10 rounded-lg text-warning shrink-0">
-                                    <x-icon name="o-calendar-days" class="w-4 h-4 sm:w-5 sm:h-5" />
-                                </div>
-                                <div>
-                                    <span class="text-[10px] font-black uppercase text-base-content/40 block mb-0.5">Waktu Kejadian</span>
-                                    <p class="text-xs sm:text-[13px] font-bold text-base-content">
-                                        {{ $this->pengaduan->tanggal_kejadian->format('d F Y') }}
-                                    </p>
-                                </div>
-                            </div>
-                            @endif
-                        </div>
-                    @endif
-
-                    <div
-                        class="text-[14px] sm:text-[15px] leading-loose text-base-content/80 font-medium whitespace-pre-line break-words overflow-hidden py-2 sm:py-4">
+                <div class="p-4 space-y-4">
+                    <div class="text-sm leading-relaxed text-slate-800 whitespace-pre-line break-words">
                         {{ $this->pengaduan->deskripsi }}
                     </div>
 
                     @if($this->pengaduan->harapan_pelapor)
-                    <div class="p-4 bg-primary/5 border-l-4 border-primary rounded-r-xl mt-4 break-all overflow-hidden">
-                        <p class="text-[10px] font-black text-primary mb-1">Harapan Pelapor:</p>
-                        <p class="text-sm font-bold text-base-content/80 italic">"{{ $this->pengaduan->harapan_pelapor }}"</p>
+                    <div class="p-3 bg-sky-50/70 border-l-4 border-primary rounded-r-lg">
+                        <p class="text-[10px] font-bold text-primary uppercase tracking-wider mb-0.5">Harapan Pelapor</p>
+                        <p class="text-xs font-medium text-slate-700 italic">"{{ $this->pengaduan->harapan_pelapor }}"</p>
                     </div>
                     @endif
 
-                    {{-- Komentar --}}
-                    @livewire('pengaduan-komentar', ['pengaduan_id' => $this->pengaduan->id])
-
+                    @if($this->pengaduan->foto_bukti && count($this->pengaduan->foto_bukti) > 0)
+                    <div>
+                        <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">
+                            Lampiran Foto Bukti ({{ count($this->pengaduan->foto_bukti) }})
+                        </p>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                            @foreach($this->pengaduan->foto_bukti as $index => $foto)
+                            <div class="group relative aspect-square rounded-lg overflow-hidden border border-slate-200 bg-slate-100 cursor-zoom-in"
+                                wire:click="openPreview('{{ Storage::url($foto) }}')">
+                                <img src="{{ Storage::url($foto) }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                <span class="absolute bottom-1.5 right-1.5 bg-slate-900/70 text-white text-[10px] px-1.5 py-0.5 rounded font-mono">
+                                    #{{ $index + 1 }}
+                                </span>
+                            </div>
+                            @endforeach
+                        </div>
+                    </div>
+                    @endif
                 </div>
             </div>
-        </div>
 
-        {{-- Kolom Kanan: Admin Specific Info --}}
-        <div class="space-y-4 sm:space-y-6 px-3 sm:px-0">
-
-            {{-- Card Penilaian Warga (Jika Ada) --}}
-            @if($this->pengaduan->rating)
-            <div class="bg-base-100 rounded-2xl shadow-sm border border-base-200 overflow-hidden">
-                <div class="px-2 py-3 bg-yellow-50 border-b border-yellow-100 flex items-center gap-2">
-                    <x-icon name="o-star" class="w-3.5 h-3.5 text-yellow-600" />
-                    <h2 class="font-bold text-yellow-800 text-[10px] uppercase tracking-wider">Kepuasan Pelapor (IKM)</h2>
+            {{-- Section 3: Resolution / Closure Information --}}
+            @if(in_array($this->pengaduan->status, ['selesai', 'ditolak'], true) && ($this->pengaduan->pesan_penutup || $this->pengaduan->foto_penyelesaian))
+            <div class="bg-white border {{ $this->pengaduan->status === 'selesai' ? 'border-emerald-200' : 'border-rose-200' }} rounded-xl shadow-sm overflow-hidden">
+                <div class="px-4 py-2.5 {{ $this->pengaduan->status === 'selesai' ? 'bg-emerald-50 border-b border-emerald-200' : 'bg-rose-50 border-b border-rose-200' }}">
+                    <h2 class="text-xs font-bold {{ $this->pengaduan->status === 'selesai' ? 'text-emerald-800' : 'text-rose-800' }} uppercase tracking-wider flex items-center gap-2">
+                        <x-icon name="o-check-badge" class="w-4 h-4" /> Resolution / Closure Summary
+                    </h2>
                 </div>
-                <div class="p-5 text-center">
-                    <div class="flex justify-center gap-1 mb-2">
-                        @foreach(range(1, 5) as $i)
-                            <x-icon name="s-star" class="w-6 h-6 {{ $i <= $this->pengaduan->rating ? 'text-yellow-400' : 'text-base-300' }}" />
-                        @endforeach
-                    </div>
-                    <div class="badge badge-warning badge-sm font-black mb-4">{{ $this->pengaduan->rating }} / 5</div>
-                    
-                    @if($this->pengaduan->rating_komentar)
-                    <div class="p-3 bg-base-200/50 rounded-xl border border-base-200 text-left relative overflow-hidden break-words">
-                        <x-icon name="o-chat-bubble-bottom-center-text" class="absolute -top-2 -right-2 w-5 h-5 text-base-content/10" />
-                        <p class="text-[10px] font-black text-base-content/40 mb-1 uppercase tracking-tighter">Ulasan Warga:</p>
-                        <p class="text-[12px] leading-relaxed text-base-content font-medium italic">"{{ $this->pengaduan->rating_komentar }}"</p>
-                    </div>
-                    @else
-                        <p class="text-[10px] text-base-content/40 italic">Tidak ada ulasan tertulis.</p>
+                <div class="p-4 flex flex-col sm:flex-row gap-4 items-start">
+                    @if($this->pengaduan->foto_penyelesaian)
+                        <img src="{{ Storage::url($this->pengaduan->foto_penyelesaian) }}"
+                            class="w-32 h-32 object-cover rounded-lg border border-slate-200 cursor-zoom-in shrink-0"
+                            wire:click="openPreview('{{ Storage::url($this->pengaduan->foto_penyelesaian) }}')">
                     @endif
+                    <div class="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed">
+                        {{ $this->pengaduan->pesan_penutup }}
+                    </div>
                 </div>
             </div>
             @endif
 
-            {{-- Card Catatan Internal --}}
-            <div class="bg-base-100 rounded-2xl shadow-sm border border-base-200 overflow-hidden">
-                <div class="px-2 py-3 bg-base-200/30 border-b border-base-200 flex items-center justify-between">
-                    <h2 class="font-bold text-base-content/80 text-[10px] flex items-center gap-2">
-                        <x-icon name="o-pencil-square" class="w-3.5 h-3.5" /> Catatan Internal (Rahasia)
+            {{-- Section 4: OWS Operation Log / Audit Trail Table --}}
+            <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+                <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <h2 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+                        <x-icon name="o-clock" class="w-4 h-4 text-primary" /> Operation Log &amp; Audit Trail ({{ $this->pengaduan->histories->count() }})
                     </h2>
-                    @if(session()->has('success_catatan'))
-                        <span class="text-[9px] font-bold text-success animate-pulse">Tersimpan!</span>
+                </div>
+
+                @if($this->pengaduan->histories->count() > 0)
+                <div class="overflow-x-auto">
+                    <table class="table table-xs w-full">
+                        <thead class="bg-slate-100/80 text-slate-600 text-[10px] uppercase tracking-wider">
+                            <tr>
+                                <th class="py-2 px-3">Waktu</th>
+                                <th class="py-2">Operator / Aktor</th>
+                                <th class="py-2">Transisi Status</th>
+                                <th class="py-2">Worklog / Catatan</th>
+                                <th class="py-2 px-3 text-right">Bukti</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100 text-xs">
+                            @foreach($this->pengaduan->histories->sortByDesc('created_at') as $history)
+                            <tr class="hover:bg-slate-50/70">
+                                <td class="py-2.5 px-3 whitespace-nowrap font-mono text-[11px] text-slate-500">
+                                    {{ $history->created_at->format('d/m/y H:i') }}
+                                </td>
+                                <td class="py-2.5 whitespace-nowrap font-semibold text-slate-800">
+                                    @if($history->user)
+                                        {{ $history->user->name }} <span class="text-[10px] text-slate-400 font-normal">({{ ucfirst($history->user->role) }})</span>
+                                    @elseif($history->status_sebelumnya === null)
+                                        {{ $this->pengaduan->user ? $this->pengaduan->user->name : ($this->pengaduan->guest_name ?? 'Pelapor') }} <span class="text-[10px] text-slate-400 font-normal">(Pelapor)</span>
+                                    @else
+                                        Sistem / Dihapus
+                                    @endif
+                                </td>
+                                <td class="py-2.5 whitespace-nowrap">
+                                    @if($history->status_sebelumnya)
+                                        <span class="text-[10px] uppercase text-slate-400">{{ $history->status_sebelumnya }}</span>
+                                        <span class="mx-1 text-slate-300">→</span>
+                                    @endif
+                                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-100 text-slate-800">{{ $history->status_baru }}</span>
+                                </td>
+                                <td class="py-2.5 text-slate-600 max-w-md">
+                                    @if($history->keterangan_admin)
+                                        {!! \App\Models\Pengaduan::formatMessageWithLinks($history->keterangan_admin, true) !!}
+                                    @else
+                                        <span class="text-slate-400">-</span>
+                                    @endif
+                                </td>
+                                <td class="py-2.5 px-3 text-right">
+                                    @if($history->foto_bukti)
+                                        <img src="{{ Storage::url($history->foto_bukti) }}"
+                                            class="h-8 w-8 object-cover rounded border border-slate-200 cursor-zoom-in inline-block"
+                                            wire:click="openPreview('{{ Storage::url($history->foto_bukti) }}')">
+                                    @else
+                                        <span class="text-slate-300">-</span>
+                                    @endif
+                                </td>
+                            </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                @else
+                <div class="p-6 text-center text-xs text-slate-400">Belum ada log operasi.</div>
+                @endif
+            </div>
+
+            {{-- Section 5: Public Discussion --}}
+            <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-4">
+                @livewire('pengaduan-komentar', ['pengaduan_id' => $this->pengaduan->id])
+            </div>
+        </div>
+
+        {{-- Right Sticky Inspector Sidebar (4 cols) --}}
+        <div class="xl:col-span-4 space-y-4">
+
+            {{-- SLA Monitor Card --}}
+            <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+                <div class="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <h2 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                        <x-icon name="o-clock" class="w-4 h-4 text-primary" /> SLA Monitor
+                    </h2>
+                    <span class="px-2 py-0.5 rounded border text-[10px] {{ $sla['badge'] }}">{{ $sla['label'] }}</span>
+                </div>
+                <div class="p-3.5 space-y-2.5 text-xs">
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Target SLA Kategori</span>
+                        <span class="font-bold text-slate-800">{{ $this->pengaduan->kategori?->sla_hari ?? 3 }} Hari ({{ ($this->pengaduan->kategori?->sla_hari ?? 3) * 24 }} Jam)</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-slate-500">Batas Waktu (Deadline)</span>
+                        <span class="font-mono font-semibold text-slate-800">{{ $sla['deadline'] ?? 'Closed' }}</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                        <div class="h-full {{ $sla['bar_class'] }} transition-all" style="width: {{ $sla['percent'] }}%"></div>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Reporter Information Card --}}
+            <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+                <div class="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200">
+                    <h2 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                        <x-icon name="o-user" class="w-4 h-4 text-primary" /> Reporter Information
+                    </h2>
+                </div>
+                <div class="p-3.5 space-y-3 text-xs">
+                    <div class="flex items-center gap-3">
+                        @if($this->pengaduan->user)
+                            <x-user-avatar :user="$this->pengaduan->user" size="w-9 h-9" />
+                            <div class="min-w-0">
+                                <p class="font-bold text-slate-900 truncate">{{ $this->pengaduan->user->name }}</p>
+                                <p class="text-[11px] text-slate-500 truncate">{{ $this->pengaduan->user->email }}</p>
+                            </div>
+                        @else
+                            <div class="w-9 h-9 rounded-full bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
+                                <x-icon name="o-user" class="w-4 h-4 text-slate-500" />
+                            </div>
+                            <div class="min-w-0">
+                                <p class="font-bold text-slate-900 truncate">{{ $this->pengaduan->guest_name ?? 'Guest' }}</p>
+                                <p class="text-[11px] text-slate-500">Pelapor Publik (Guest)</p>
+                            </div>
+                        @endif
+                    </div>
+
+                    <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200 space-y-1.5">
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Tipe Akun</span>
+                            <span class="font-semibold text-slate-800">{{ $this->pengaduan->user ? 'Terdaftar' : 'Guest' }}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">No. WhatsApp</span>
+                            <span class="font-mono font-bold text-slate-800">{{ $this->pengaduan->user ? ($this->pengaduan->user->no_wa ?? '-') : ($this->pengaduan->guest_wa ?? '-') }}</span>
+                        </div>
+                    </div>
+
+                    @if($this->pengaduan->user?->no_wa || $this->pengaduan->guest_wa)
+                        <a href="{{ $this->pengaduan->generateWaLink() }}" target="_blank"
+                            class="btn btn-xs w-full bg-emerald-600 hover:bg-emerald-700 text-white border-0 rounded-lg font-bold">
+                            <x-icon name="o-chat-bubble-left-right" class="w-3.5 h-3.5" /> Hubungi via WhatsApp
+                        </a>
                     @endif
                 </div>
-                <div class="p-4">
+            </div>
+
+            {{-- Internal Coordination Notes --}}
+            <div class="bg-white border border-amber-200 rounded-xl shadow-sm overflow-hidden">
+                <div class="px-3.5 py-2.5 bg-amber-50 border-b border-amber-200 flex items-center justify-between">
+                    <h2 class="text-xs font-bold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
+                        <x-icon name="o-pencil-square" class="w-4 h-4 text-amber-700" /> Internal Notes
+                    </h2>
+                    @if(session()->has('success_catatan'))
+                        <span class="text-[10px] font-bold text-emerald-700">Tersimpan ✓</span>
+                    @endif
+                </div>
+                <div class="p-3.5">
                     <x-form wire:submit="saveCatatanInternal">
-                        <x-textarea wire:model="catatan_internal" placeholder="Tulis catatan rahasia di sini... (Cuma Admin yang bisa lihat)" rows="4" class="text-xs bg-base-200/50 border-none focus:ring-1 focus:ring-primary h-24" />
+                        <x-textarea wire:model="catatan_internal"
+                            placeholder="Catatan koordinasi internal petugas (tidak tampil ke warga)..."
+                            rows="3" class="text-xs bg-amber-50/30 border-amber-200 focus:border-amber-400" />
                         <div class="mt-2 flex justify-end">
-                            <x-button label="Simpan Catatan" type="submit" icon="o-check" class="btn-xs btn-primary text-white font-bold" spinner="saveCatatanInternal" />
+                            <x-button label="Simpan Catatan" type="submit" icon="o-check" class="btn-xs bg-amber-600 hover:bg-amber-700 text-white border-0 font-bold" spinner="saveCatatanInternal" />
                         </div>
                     </x-form>
                 </div>
@@ -355,15 +482,16 @@
 
             {{-- Mini Map Card --}}
             @if($this->pengaduan->latitude && $this->pengaduan->longitude)
-            <div class="bg-base-100 rounded-2xl shadow-sm border border-base-200 overflow-hidden relative z-0">
-                <div class="px-2 py-3 bg-base-200/30 border-b border-base-200 flex items-center gap-2">
-                    <x-icon name="o-map-pin" class="w-3.5 h-3.5 text-error" />
-                    <h2 class="font-bold text-base-content/80 text-[10px]">Peta Lokasi Kejadian</h2>
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden relative z-0">
+                <div class="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <h2 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                        <x-icon name="o-map-pin" class="w-4 h-4 text-rose-600" /> Geo-Location
+                    </h2>
+                    <a href="https://maps.google.com/?q={{ $this->pengaduan->latitude }},{{ $this->pengaduan->longitude }}" target="_blank" class="text-[11px] text-primary font-bold hover:underline">Buka Maps ↗</a>
                 </div>
-                <div id="admin-mini-map" style="height: 200px; width: 100%;" class="relative z-0"></div>
-                <div class="px-3 py-2 text-[10px] text-base-content/50 font-mono border-t border-base-200">
+                <div id="admin-mini-map" style="height: 210px; width: 100%;" class="relative z-0"></div>
+                <div class="px-3 py-1.5 text-[10px] text-slate-500 font-mono border-t border-slate-100 bg-slate-50">
                     {{ $this->pengaduan->latitude }}, {{ $this->pengaduan->longitude }}
-                    <a href="https://maps.google.com/?q={{ $this->pengaduan->latitude }},{{ $this->pengaduan->longitude }}" target="_blank" class="ml-2 text-primary font-bold hover:underline">Buka Maps ↗</a>
                 </div>
             </div>
             <script>
@@ -393,122 +521,28 @@
             </script>
             @endif
 
-            {{-- Card Pelapor --}}
-            <div class="bg-base-100 rounded-2xl shadow-sm border border-base-200 overflow-hidden">
-                <div class="px-2 py-3 bg-base-200/30 border-b border-base-200">
-                    <h2 class="font-bold text-base-content/80 text-[10px] flex items-center gap-2">
-                        <x-icon name="o-user" class="w-3.5 h-3.5" /> Data Lengkap Pelapor
+            {{-- IKM Rating Card --}}
+            @if($this->pengaduan->rating)
+            <div class="bg-white rounded-xl shadow-sm border border-amber-200 overflow-hidden">
+                <div class="px-3.5 py-2.5 bg-amber-50 border-b border-amber-200 flex items-center justify-between">
+                    <h2 class="font-bold text-amber-900 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                        <x-icon name="o-star" class="w-4 h-4 text-amber-600" /> Kepuasan Layanan (IKM)
                     </h2>
+                    <span class="badge badge-warning badge-xs font-black">{{ $this->pengaduan->rating }} / 5</span>
                 </div>
-                <div class="p-4 flex flex-col gap-4">
-                    @if($this->pengaduan->user)
-                    <div class="flex items-center gap-3">
-                        <x-user-avatar :user="$this->pengaduan->user" size="w-10 h-10" />
-                        <div class="overflow-hidden">
-                            <p class="font-bold text-base-content text-sm truncate">{{ $this->pengaduan->user->name }}</p>
-                            <p class="text-[11px] text-base-content/60 truncate">{{ $this->pengaduan->user->email }}</p>
-                        </div>
+                <div class="p-3.5 space-y-2 text-xs">
+                    <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                        <div class="p-2 rounded bg-slate-50 border border-slate-100 flex justify-between"><span>Pelayanan</span><b>{{ $this->pengaduan->rating_pelayanan ?? '-' }}/5</b></div>
+                        <div class="p-2 rounded bg-slate-50 border border-slate-100 flex justify-between"><span>Respon</span><b>{{ $this->pengaduan->rating_respon ?? '-' }}/5</b></div>
+                        <div class="p-2 rounded bg-slate-50 border border-slate-100 flex justify-between"><span>Kompetensi</span><b>{{ $this->pengaduan->rating_kompetensi ?? '-' }}/5</b></div>
+                        <div class="p-2 rounded bg-slate-50 border border-slate-100 flex justify-between"><span>Fasilitas</span><b>{{ $this->pengaduan->rating_fasilitas ?? '-' }}/5</b></div>
                     </div>
-                    @else
-                    <div class="flex items-center gap-3">
-                        <div class="avatar placeholder">
-                            <div class="bg-base-300 text-base-content/50 rounded-full w-10 h-10 flex items-center justify-center">
-                                <x-icon name="o-user" class="w-6 h-6" />
-                            </div>
-                        </div>
-                        <div class="overflow-hidden">
-                            <p class="font-bold text-base-content text-sm truncate">{{ $this->pengaduan->guest_name ?? 'Guest' }}</p>
-                            <p class="text-[11px] text-base-content/60 truncate">Warga (Guest)</p>
-                        </div>
-                    </div>
-                    @endif
-                    <div class="bg-base-200/50 rounded-xl p-3 border border-base-200 space-y-2">
-                        <div class="flex justify-between items-center text-[11px]">
-                            <span class="font-bold text-base-content/50">Status Akun</span>
-                            <span class="font-mono font-black text-base-content/80">{{ $this->pengaduan->user ? 'Warga Terdaftar' : 'Guest' }}</span>
-                        </div>
-                        <div class="divider my-0 opacity-10"></div>
-                        <div class="flex justify-between items-center text-[11px]">
-                            <span class="font-bold text-base-content/50">No. WA</span>
-                            <span class="font-mono font-black text-base-content/80">{{ $this->pengaduan->user ? ($this->pengaduan->user->no_wa ?? '-') : ($this->pengaduan->guest_wa ?? '-') }}</span>
-                        </div>
-                        @if($this->pengaduan->user?->no_wa || $this->pengaduan->guest_wa)
-                        <div class="divider my-0 opacity-10"></div>
-                        <div class="pt-1">
-                            <a href="{{ $this->pengaduan->generateWaLink() }}" target="_blank" class="btn btn-xs w-full bg-green-500 hover:bg-green-600 text-white border-none rounded-lg font-bold flex items-center gap-1.5">
-                                <svg class="w-3 h-3 fill-current" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.123.554 4.114 1.52 5.843L.057 23.535a.5.5 0 0 0 .607.607l5.696-1.462A11.935 11.935 0 0 0 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22c-1.923 0-3.716-.52-5.253-1.428l-.376-.222-3.904 1.002 1.003-3.776-.244-.389A9.96 9.96 0 0 1 2 12c0-5.514 4.486-10 10-10s10 4.486 10 10-4.486 10-10 10z"/></svg>
-                                Kirim Notifikasi WA
-                            </a>
-                        </div>
-                        @endif
-                    </div>
-                </div>
-            </div>
-
-            {{-- Card Riwayat --}}
-            <div class="bg-base-100 sm:rounded-2xl sm:shadow-sm border border-base-200 overflow-hidden">
-                <div class="px-2 py-3 bg-base-200/30 border-b border-base-200 flex items-center gap-2">
-                    <x-icon name="o-clock" class="w-3.5 h-3.5 text-primary" />
-                    <h2 class="font-bold text-base-content/80 text-[10px]">Log Aktivitas & Riwayat</h2>
-                </div>
-                <div class="px-3 py-4 sm:p-5">
-                    @if($this->pengaduan->histories->count() > 0)
-                    <div class="relative pl-6 space-y-6 before:absolute before:inset-y-2 before:left-[11px] before:w-[2px] before:bg-base-300">
-                        @foreach($this->pengaduan->histories->sortByDesc('created_at') as $index => $history)
-                        @php
-                            $timelineColor = match($history->status_baru) {
-                                'menunggu' => 'text-warning',
-                                'diproses' => 'text-info',
-                                'selesai' => 'text-success',
-                                'ditolak' => 'text-error',
-                                default => 'text-base-300'
-                            };
-                            $borderColor = match($history->status_baru) {
-                                'menunggu' => 'border-warning',
-                                'diproses' => 'border-info',
-                                'selesai' => 'border-success',
-                                'ditolak' => 'border-error',
-                                default => 'border-base-300'
-                            };
-                        @endphp
-                        <div class="relative z-10 pl-2">
-                            <div class="absolute -left-[20px] top-1 w-4 h-4 rounded-full bg-base-100 border-[3px] {{ $borderColor }} flex items-center justify-center"></div>
-                            <div class="flex flex-col gap-1">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <span class="font-extrabold text-[12px] {{ $timelineColor }} uppercase">{{ $history->status_baru }}</span>
-                                    <span class="text-[10px] font-semibold text-base-content/40">{{ $history->created_at->diffForHumans() }}</span>
-                                </div>
-                                <div class="text-[11px] font-medium text-base-content/70">
-                                    Oleh: 
-                                    @if($history->user)
-                                        {{ $history->user->name }} ({{ ucfirst($history->user->role) }})
-                                    @elseif($history->status_sebelumnya === null)
-                                        {{ $this->pengaduan->user ? $this->pengaduan->user->name : ($this->pengaduan->guest_name ?? 'Pelapor') }} (Pelapor)
-                                    @else
-                                        User Terhapus (N/A)
-                                    @endif
-                                </div>
-                                @if($history->keterangan_admin)
-                                <p class="text-[11px] leading-relaxed italic text-base-content/60 bg-base-200/50 p-2 rounded-lg mt-1 break-words overflow-hidden">"{!! \App\Models\Pengaduan::formatMessageWithLinks($history->keterangan_admin, true) !!}"</p>
-                                @endif
-                                @if($history->foto_bukti)
-                                <div class="mt-2">
-                                    <img src="{{ Storage::url($history->foto_bukti) }}" class="h-20 w-auto rounded-lg border border-base-200 cursor-zoom-in hover:brightness-90 transition-all" 
-                                        wire:click="openPreview('{{ Storage::url($history->foto_bukti) }}')">
-                                </div>
-                                @endif
-                            </div>
-                        </div>
-                        @endforeach
-                    </div>
-                    @else
-                    <div class="text-center py-6 text-base-content/50">
-                        <x-icon name="o-clock" class="w-8 h-8 opacity-20 mx-auto mb-2" />
-                        <p class="text-xs font-semibold">Belum ada riwayat update.</p>
-                    </div>
+                    @if($this->pengaduan->rating_komentar)
+                        <p class="text-[11px] italic text-slate-600 bg-slate-50 p-2 rounded border border-slate-100">"{{ $this->pengaduan->rating_komentar }}"</p>
                     @endif
                 </div>
             </div>
+            @endif
         </div>
     </div>
 
@@ -524,14 +558,14 @@
                     this.uploading = true;
                     try {
                         const compressed = await this.compressImage(files[0], 500, 0.12);
-                        @this.upload('update_foto', compressed, 
-                            () => { this.uploading = false; }, 
+                        @this.upload('update_foto', compressed,
+                            () => { this.uploading = false; },
                             () => { this.uploading = false; alert('Gagal mengunggah foto.'); }
                         );
                     } catch (e) {
                         console.error('Gagal mengompres gambar:', e);
-                        @this.upload('update_foto', files[0], 
-                            () => { this.uploading = false; }, 
+                        @this.upload('update_foto', files[0],
+                            () => { this.uploading = false; },
                             () => { this.uploading = false; alert('Gagal mengunggah foto.'); }
                         );
                     }
@@ -582,10 +616,10 @@
                         Foto Dokumentasi (Opsional)
                     </span>
                 </label>
-                
+
                 <div class="flex items-center gap-3">
                     <input type="file" id="update_foto_input" @change="handleFileSelect" accept="image/*" class="hidden" x-ref="fileInput">
-                    <button type="button" @click="$refs.fileInput.click()" 
+                    <button type="button" @click="$refs.fileInput.click()"
                             class="btn btn-outline btn-sm rounded-xl border-base-300">
                         <x-icon name="o-camera" class="w-4 h-4 mr-1" />
                         Pilih Foto
@@ -603,12 +637,10 @@
                     <progress class="progress progress-primary w-full h-1" value="100" max="100"></progress>
                     <span class="text-[10px] font-bold text-primary animate-pulse">Sedang mengunggah & mengompres...</span>
                 </div>
-                
-                <p class="text-[10px] text-base-content/50">
-                    Lampirkan foto pendukung bila ada.
-                </p>
+
+                <p class="text-[10px] text-base-content/50">Lampirkan foto pendukung bila ada.</p>
             </div>
-            
+
             @if ($update_foto)
             <div class="mt-2 text-center border border-dashed rounded-lg p-2 bg-base-100">
                 <img src="{{ $update_foto->temporaryUrl() }}" class="rounded shadow w-48 mx-auto mt-1 border border-base-300">
@@ -626,7 +658,7 @@
     <x-modal wire:model="linkModal" title="Rujuk ke Laporan Selesai" subtitle="Gunakan fitur ini jika masalah ini merupakan duplikat dan sudah diselesaikan pada laporan lain.">
         <div class="space-y-4">
             <x-input wire:model.live.debounce.300ms="searchLinkedQuery" placeholder="Cari Kode Tracking atau Judul..." icon="o-magnifying-glass" hint="Ketik minimal 3 karakter untuk mencari laporan yang sudah berstatus 'Selesai'." />
-            
+
             <div class="mt-4">
                 @if(strlen($searchLinkedQuery) >= 3)
                     @if(count($linkedReports) > 0)
@@ -653,6 +685,7 @@
             <x-button label="Batal" @click="$wire.linkModal = false" class="btn-ghost" />
         </x-slot:actions>
     </x-modal>
+
     <!-- Modal Preview Foto -->
     <x-modal wire:model="previewModal" class="backdrop-blur">
         <div class="p-1">

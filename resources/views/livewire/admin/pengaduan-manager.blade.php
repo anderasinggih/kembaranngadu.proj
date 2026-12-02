@@ -77,7 +77,7 @@
                 <div class="flex items-center gap-2">
                     <h1 class="text-lg sm:text-2xl font-black text-slate-900 tracking-tight">Common Query — Kelola Aduan</h1>
                     <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 uppercase tracking-wider">
-                        OWS Console
+                        Ticket Console
                     </span>
                 </div>
                 <p class="text-[11px] sm:text-xs text-slate-500">Pencarian multi-kriteria, pemantauan SLA, Quick Inspector, dan operasi batch tiket.</p>

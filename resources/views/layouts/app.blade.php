@@ -112,7 +112,7 @@
 
         {{-- Navbar utamanya dibikin melengkung, blur tinggi, dan ada border kaca --}}
         <div
-            class="navbar bg-base-100/40 backdrop-blur-sm border border-white/30 dark:border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.12)] rounded-[2rem] px-4 sm:px-6 min-h-[3.2rem] py-0">
+            class="navbar {{ request()->routeIs('admin.*') ? 'bg-white/95 border-slate-200 shadow-sm rounded-xl px-3 sm:px-5' : 'bg-base-100/40 backdrop-blur-sm border-white/30 dark:border-white/10 shadow-[0_8px_30px_rgb(0,0,0,0.12)] rounded-[2rem] px-4 sm:px-6' }} border min-h-[3.2rem] py-0">
 
             <div class="navbar-start ">
                 <details class="dropdown">

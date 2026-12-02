@@ -244,4 +244,12 @@ test('admin common query console filters by ticket code, priority, and sla overd
     expect($freshTicket->fresh()->catatan_internal)->toBe('Sudah koordinasi dengan Kasi Trantib');
     expect($freshTicket->fresh()->status)->toBe('diproses');
     expect($overdueTicket->fresh()->status)->toBe('diproses');
+
+    // Admin Ticket Detail page loads with SLA Monitor & Audit Trail
+    $this->actingAs($admin)
+        ->get(route('admin.pengaduan.detail', $freshTicket->kode_tracking))
+        ->assertOk()
+        ->assertSee('Ticket Basic Information')
+        ->assertSee('SLA Monitor')
+        ->assertSee('Operation Log');
 });

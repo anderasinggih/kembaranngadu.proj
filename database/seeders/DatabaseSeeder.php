@@ -36,7 +36,6 @@ class DatabaseSeeder extends Seeder
         User::create([
             'name' => 'Warga Tester',
             'email' => 'warga@example.com',
-            'nik' => '3302091234567890',
             'no_wa' => '081234567890',
             'password' => bcrypt('password'),
             'role' => 'warga',

@@ -17,7 +17,7 @@ Route::get('/maintenance', \App\Livewire\Maintenance::class)->name('maintenance'
 
 // Warga (Public Access)
 Route::get('/pengaduan/create', PengaduanForm::class)->name('pengaduan.create');
-Route::get('/pengaduan/{id}/print', [\App\Http\Controllers\PrintController::class, 'resi'])->name('print.resi');
+Route::get('/pengaduan/print/{kode_tracking}', [\App\Http\Controllers\PrintController::class, 'resi'])->name('print.resi')->where('kode_tracking', '.*');
 Route::get('/pengaduan/{kode_tracking}', PengaduanFeedDetail::class)->name('pengaduan.feed-detail')->where('kode_tracking', '.*');
 
 Route::redirect('/login', '/admin/login');

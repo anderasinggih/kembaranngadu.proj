@@ -15,6 +15,9 @@ return new class extends Migration
         // 1. Hapus NIK dari tabel users
         if (Schema::hasColumn('users', 'nik')) {
             Schema::table('users', function (Blueprint $table) {
+                if (Schema::hasIndex('users', 'users_nik_unique')) {
+                    $table->dropUnique('users_nik_unique');
+                }
                 $table->dropColumn('nik');
             });
         }

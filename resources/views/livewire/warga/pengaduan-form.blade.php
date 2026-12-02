@@ -472,11 +472,13 @@
                  </a>
                  @endif
 
-                 <a href="{{ route('print.resi', $lastSavedId ?? 0) }}" target="_blank" 
+                 @if($lastTrackingCode)
+                 <a href="{{ route('print.resi', $lastTrackingCode) }}" target="_blank" 
                     class="btn btn-primary text-white font-bold rounded-xl shadow-lg shadow-primary/20">
                      <x-icon name="o-printer" class="w-5 h-5 mr-2" />
                      Cetak Tanda Terima
                  </a>
+                 @endif
                  
                  <x-button label="Kembali ke Beranda" link="{{ route('beranda') }}" 
                            class="btn-ghost font-bold text-base-content/60" />

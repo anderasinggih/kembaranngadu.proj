@@ -9,6 +9,6 @@
     <p>Karena Anda baru saja mengganti email, mohon lakukan verifikasi ulang untuk memastikan email baru Anda aktif dan dapat menerima notifikasi laporan.</p>
     
     <div class="button-container">
-        <a href="{{ route('dashboard') }}" class="button">Verifikasi Email Baru</a>
+        <a href="{{ route('admin.dashboard') }}" class="button">Buka Dashboard</a>
     </div>
 @endsection

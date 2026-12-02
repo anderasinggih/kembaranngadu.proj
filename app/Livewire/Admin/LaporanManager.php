@@ -78,12 +78,16 @@ class LaporanManager extends Component
             }])
             ->get()
             ->map(function($kat) {
+                $hourDiffExpr = DB::getDriverName() === 'sqlite'
+                    ? 'AVG((julianday(pengaduan_histories.created_at) - julianday(pengaduans.created_at)) * 24.0)'
+                    : 'AVG(TIMESTAMPDIFF(HOUR, pengaduans.created_at, pengaduan_histories.created_at))';
+
                 $kat->avg_resolution_time = DB::table('pengaduan_histories')
                     ->join('pengaduans', 'pengaduans.id', '=', 'pengaduan_histories.pengaduan_id')
                     ->where('pengaduans.kategori_id', $kat->id)
                     ->whereBetween('pengaduans.created_at', [Carbon::parse($this->startDate), Carbon::parse($this->endDate)])
                     ->where('pengaduan_histories.status_baru', 'selesai')
-                    ->select(DB::raw('AVG(TIMESTAMPDIFF(HOUR, pengaduans.created_at, pengaduan_histories.created_at)) as avg_time'))
+                    ->select(DB::raw("{$hourDiffExpr} as avg_time"))
                     ->first()->avg_time ?: 0;
                 return $kat;
             })

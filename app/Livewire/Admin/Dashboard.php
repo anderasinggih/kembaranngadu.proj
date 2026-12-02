@@ -48,12 +48,16 @@ class Dashboard extends Component
                                            ->whereYear('created_at', now()->year)->count(),
         ];
 
-        // 2. Tren laporan 6 bulan terakhir (Satu query untuk semua bulan)
+        // 2. Tren laporan 6 bulan terakhir (Satu query untuk semua bulan, cross-DB)
         $sixMonthsAgo = now()->subMonths(5)->startOfMonth();
+        $isSqlite = DB::getDriverName() === 'sqlite';
+        $monthExpr = $isSqlite ? "CAST(strftime('%m', created_at) AS INTEGER)" : 'MONTH(created_at)';
+        $yearExpr = $isSqlite ? "CAST(strftime('%Y', created_at) AS INTEGER)" : 'YEAR(created_at)';
+
         $trenQuery = Pengaduan::where('created_at', '>=', $sixMonthsAgo)
             ->select(
-                DB::raw('MONTH(created_at) as month'),
-                DB::raw('YEAR(created_at) as year'),
+                DB::raw("{$monthExpr} as month"),
+                DB::raw("{$yearExpr} as year"),
                 DB::raw('count(*) as total')
             )
             ->groupBy('year', 'month')
@@ -108,6 +112,10 @@ class Dashboard extends Component
             ->toArray();
 
         // 7. Leaderboard Performa Kategori (Optimasi Query: Hindari Loop N+1)
+        $hourDiffExpr = $isSqlite
+            ? 'ROUND(AVG((julianday(pengaduans.updated_at) - julianday(pengaduans.created_at)) * 24.0), 1)'
+            : 'ROUND(AVG(TIMESTAMPDIFF(HOUR, pengaduans.created_at, pengaduans.updated_at)), 1)';
+
         $categoryPerformance = \App\Models\Kategori::select('kategoris.id', 'kategoris.nama')
             ->withCount(['pengaduans as total_laporan'])
             ->withCount(['pengaduans as laporan_selesai' => function($q) {
@@ -117,7 +125,7 @@ class Dashboard extends Component
                 $join->on('kategoris.id', '=', 'pengaduans.kategori_id')
                     ->where('pengaduans.status', 'selesai');
             })
-            ->selectRaw('ROUND(AVG(TIMESTAMPDIFF(HOUR, pengaduans.created_at, pengaduans.updated_at)), 1) as avg_resolution_time')
+            ->selectRaw("{$hourDiffExpr} as avg_resolution_time")
             ->groupBy('kategoris.id', 'kategoris.nama')
             ->orderByDesc('laporan_selesai')
             ->take(5)

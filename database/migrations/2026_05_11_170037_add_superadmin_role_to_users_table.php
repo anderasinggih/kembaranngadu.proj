@@ -12,8 +12,13 @@ return new class extends Migration
      */
     public function up(): void
     {
-        // MySQL specific change for enum
-        DB::statement("ALTER TABLE users MODIFY COLUMN role ENUM('superadmin', 'admin', 'petugas', 'warga') DEFAULT 'warga'");
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            DB::statement("ALTER TABLE users MODIFY COLUMN role ENUM('superadmin', 'admin', 'petugas', 'warga') DEFAULT 'warga'");
+        } else {
+            Schema::table('users', function (Blueprint $table) {
+                $table->string('role')->default('warga')->change();
+            });
+        }
     }
 
     /**
@@ -21,6 +26,12 @@ return new class extends Migration
      */
     public function down(): void
     {
-        DB::statement("ALTER TABLE users MODIFY COLUMN role ENUM('admin', 'petugas', 'warga') DEFAULT 'warga'");
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            DB::statement("ALTER TABLE users MODIFY COLUMN role ENUM('admin', 'petugas', 'warga') DEFAULT 'warga'");
+        } else {
+            Schema::table('users', function (Blueprint $table) {
+                $table->enum('role', ['admin', 'petugas', 'warga'])->default('warga')->change();
+            });
+        }
     }
 };

@@ -116,7 +116,7 @@
                                 <x-button icon="o-eye" class="btn-ghost btn-xs text-info hover:bg-info/10"
                                     link="{{ route('pengaduan.feed-detail', $pengaduan->kode_tracking) }}" />
                                     
-                                <a href="{{ route('print.resi', $pengaduan->id) }}" target="_blank" class="btn btn-ghost btn-xs text-primary hover:bg-primary/10" title="Cetak Tanda Terima">
+                                <a href="{{ route('print.resi', $pengaduan->kode_tracking) }}" target="_blank" class="btn btn-ghost btn-xs text-primary hover:bg-primary/10" title="Cetak Tanda Terima">
                                     <x-icon name="o-printer" class="w-4 h-4" />
                                 </a>
 

@@ -131,61 +131,16 @@ class PengaduanDetail extends Component
 
         $this->validate($rules);
 
-        $path = null;
-        if ($this->update_foto) {
-            $manager = new ImageManager(new Driver());
-            $image = $manager->read($this->update_foto->getRealPath());
-            $image->orient();
-            
-            if ($image->width() > 500) {
-                $image->scale(width: 500);
-            }
-            
-            $filename = 'bukti_selesai/' . $this->update_foto->hashName();
-            $encoded = $image->toJpeg(50);
-            
-            Storage::disk('public')->put($filename, (string) $encoded);
-            $path = $filename;
-        }
-
-        $oldStatus = $this->pengaduan->getOriginal('status') ?? $this->pengaduan->status;
-        $isUpdateOnly = ($oldStatus === $this->update_status);
-        $this->pengaduan->status = $this->update_status;
-        
-        if ($this->update_status === 'selesai' || $this->update_status === 'ditolak') {
-            $this->pengaduan->pesan_penutup = $this->update_keterangan;
-            if ($this->update_status === 'selesai' && $path) {
-                $this->pengaduan->foto_penyelesaian = $path;
-            }
-        }
-        
-        $this->pengaduan->save();
-
-        // Kirim Notifikasi Internal (Database)
-        if ($this->pengaduan->user) {
-            $this->pengaduan->user->notify(new StatusUpdateNotification($this->pengaduan));
-        }
-
-        // Kirim Email Update Status ke Pelapor
-        if ($this->pengaduan->user && $this->pengaduan->user->email) {
-            try {
-                \Illuminate\Support\Facades\Mail::to($this->pengaduan->user->email)->send(new \App\Mail\Pengaduan\StatusUpdate($this->pengaduan));
-            } catch (\Exception $e) {
-                \Log::error('Gagal mengirim email update status (Detail): ' . $e->getMessage());
-            }
-        }
-
-        PengaduanHistory::create([
-            'pengaduan_id' => $this->pengaduan->id,
-            'user_id' => auth()->id(),
-            'status_sebelumnya' => $oldStatus,
-            'status_baru' => $this->update_status,
-            'keterangan_admin' => $isUpdateOnly ? '[Update Progress] ' . $this->update_keterangan : $this->update_keterangan,
-            'foto_bukti' => $path,
-        ]);
+        $result = app(\App\Services\PengaduanService::class)->transitionStatus(
+            $this->pengaduan,
+            $this->update_status,
+            $this->update_keterangan,
+            $this->update_foto,
+            auth()->user()
+        );
 
         // Generate WA notification link
-        $this->waLink = $this->generateWaLink($isUpdateOnly);
+        $this->waLink = $this->generateWaLink($result['is_update_only']);
 
 
         $this->reset('updateModal', 'update_status', 'update_foto', 'update_keterangan');

@@ -56,73 +56,23 @@ class Beranda extends Component
     public function upvote($pengaduan_id)
     {
         $pengaduan = Pengaduan::find($pengaduan_id);
-
         if (!$pengaduan) {
             return;
         }
 
-        // 1. Status Check: Only active reports can be supported
-        if (!in_array($pengaduan->status, ['menunggu', 'diproses'])) {
-            $this->error('Dukungan hanya dapat diberikan pada laporan yang sedang aktif.');
-            return;
-        }
+        $deviceIdentifier = request()->cookie('_kn_dfp') ?? request()->ip();
+        $result = app(\App\Services\PengaduanService::class)->toggleSupport(
+            $pengaduan,
+            Auth::user(),
+            $deviceIdentifier
+        );
 
-        if (Auth::check()) {
-            if (Auth::user()->role !== 'warga') {
-                session()->flash('error', 'Silakan login sebagai warga untuk memberikan dukungan.');
-                return;
-            }
-
-            $userId = Auth::id();
-            
-            // Anti-Cheat: Prevent self-support
-            if ($pengaduan->user_id === $userId) {
-                $this->error('Anda tidak dapat memberikan dukungan pada laporan sendiri.');
-                return;
-            }
-
-            $existing = PengaduanDukungan::query()->where('pengaduan_id', $pengaduan_id)
-                ->where('user_id', $userId)
-                ->first();
-
-            if ($existing) {
-                $existing->delete(); // Toggle (Cancel upvote)
-                $this->success('Dukungan dibatalkan.');
-            }
-            else {
-                PengaduanDukungan::create([
-                    'pengaduan_id' => $pengaduan_id,
-                    'user_id' => $userId
-                ]);
-                $this->success('Terima kasih atas dukungan Anda!');
-            }
+        if ($result['type'] === 'success') {
+            $this->success($result['message']);
+        } elseif ($result['message'] === 'Silakan login sebagai warga untuk memberikan dukungan.') {
+            session()->flash('error', $result['message']);
         } else {
-            // Guest support logic based on Browser Fingerprint (Cookie)
-            $deviceIdentifier = request()->cookie('_kn_dfp') ?? request()->ip();
-
-            $existing = PengaduanDukungan::query()->where('pengaduan_id', $pengaduan_id)
-                ->where('ip_address', $deviceIdentifier)
-                ->whereNull('user_id')
-                ->first();
-
-            if ($existing) {
-                $existing->delete(); // Toggle (Cancel upvote)
-                $this->success('Dukungan dibatalkan.');
-            }
-            else {
-                PengaduanDukungan::create([
-                    'pengaduan_id' => $pengaduan_id,
-                    'ip_address' => $deviceIdentifier,
-                    'user_id' => null
-                ]);
-                $this->success('Terima kasih atas dukungan Anda!');
-            }
-        }
-
-        // Auto-priority logic: > 50 upvotes automatic HIGH priority
-        $count = $pengaduan->dukungans()->count();
-        if ($count >= 50 && $pengaduan->prioritas !== 'tinggi' && in_array($pengaduan->status, ['menunggu', 'diproses'])) {
-            $pengaduan->update(['prioritas' => 'tinggi']);
+            $this->error($result['message']);
         }
     }
 
@@ -174,7 +124,7 @@ class Beranda extends Component
             $query->orderBy('created_at', 'desc');
         }
 
-        $settings = \App\Models\Setting::all()->pluck('value', 'key');
+        $settings = \App\Models\Setting::allCached();
 
         return view('livewire.beranda', [
             'pengaduans' => $query->paginate(10),

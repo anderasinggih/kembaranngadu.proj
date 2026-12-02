@@ -2,23 +2,24 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Pengaduan;
+use App\Models\Setting;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class PrintController extends Controller
 {
-    public function resi($id)
+    public function resi($kode_tracking)
     {
-        $pengaduan = \App\Models\Pengaduan::with(['user', 'kategori'])->findOrFail($id);
-        
-        // Ensure only administrative roles or the owner/guest owner can print resi
-        $isAdmin = auth()->check() && in_array(auth()->user()->role, ['superadmin', 'admin', 'petugas']);
-        $isOwner = auth()->check() && auth()->id() === $pengaduan->user_id;
-        $isGuestOwner = !auth()->check() && is_null($pengaduan->user_id);
+        $pengaduan = Pengaduan::with(['user', 'kategori'])
+            ->where('kode_tracking', $kode_tracking)
+            ->firstOrFail();
 
-        if (!$isAdmin && !$isOwner && !$isGuestOwner) {
+        if (!Gate::allows('printResi', $pengaduan)) {
             abort(403, 'Unauthorized action.');
         }
-        $settings = \App\Models\Setting::all()->pluck('value', 'key');
+
+        $settings = Setting::allCached();
         $ttd = [
             'jabatan' => $settings['ttd_jabatan'] ?? 'Admin Sistem Kembaran Ngadu',
             'nama' => $settings['ttd_nama'] ?? '',
@@ -30,12 +31,11 @@ class PrintController extends Controller
 
     public function laporan(Request $request)
     {
-        // Administrative roles only
-        if (!auth()->check() || !in_array(auth()->user()->role, ['superadmin', 'admin', 'petugas'])) {
+        if (!Gate::allows('manage', Pengaduan::class)) {
             abort(403, 'Unauthorized action.');
         }
 
-        $query = \App\Models\Pengaduan::with(['user', 'kategori']);
+        $query = Pengaduan::with(['user', 'kategori']);
 
         if ($request->filled('status')) {
             $query->where('status', $request->status);
@@ -60,8 +60,8 @@ class PrintController extends Controller
             'start_date' => $request->start_date,
             'end_date'   => $request->end_date,
         ];
-        
-        $settings = \App\Models\Setting::all()->pluck('value', 'key');
+
+        $settings = Setting::allCached();
 
         return view('print.rekap-laporan', compact('pengaduans', 'filterInfo', 'settings'));
     }

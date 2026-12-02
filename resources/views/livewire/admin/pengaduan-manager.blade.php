@@ -361,7 +361,7 @@
 
                                     <div class="my-0.5 opacity-30 divider mt-0"></div>
                                     <x-menu-item title="Cetak Resi" icon="o-printer" class="!py-1 text-xs"
-                                        link="{{ route('print.resi', $pengaduan->id) }}" external target="_blank" />
+                                        link="{{ route('print.resi', $pengaduan->kode_tracking) }}" external target="_blank" />
                                     
                                     @if($pengaduan->user?->no_wa || $pengaduan->guest_wa)
                                     <x-menu-item title="WhatsApp" icon="o-chat-bubble-left-right" class="text-green-600 font-bold !py-1 text-xs"

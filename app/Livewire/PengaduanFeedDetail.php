@@ -62,21 +62,6 @@ class PengaduanFeedDetail extends Component
 
     public function submitFeedback()
     {
-        $deviceIdentifier = request()->cookie('_kn_dfp') ?? request()->ip();
-        $userId = auth()->id();
-
-        $hasRated = $this->pengaduan->ratings()->where(function($query) use ($deviceIdentifier, $userId) {
-            $query->where('ip_address', $deviceIdentifier);
-            if ($userId) {
-                $query->orWhere('user_id', $userId);
-            }
-        })->exists();
-
-        if ($hasRated) {
-            session()->flash('error', 'Anda atau perangkat Anda sudah mengirimkan feedback untuk aduan ini.');
-            return;
-        }
-
         $this->validate([
             'rating_pelayanan' => 'required|integer|min:1|max:5',
             'rating_respon' => 'required|integer|min:1|max:5',
@@ -85,36 +70,28 @@ class PengaduanFeedDetail extends Component
             'rating_komentar' => 'nullable|string|max:200',
         ]);
 
-        $averageRating = round(($this->rating_pelayanan + $this->rating_respon + $this->rating_kompetensi + $this->rating_fasilitas) / 4);
+        $deviceIdentifier = request()->cookie('_kn_dfp') ?? request()->ip();
+        $rating = app(\App\Services\PengaduanService::class)->submitRating(
+            $this->pengaduan,
+            [
+                'rating_pelayanan' => $this->rating_pelayanan,
+                'rating_respon' => $this->rating_respon,
+                'rating_kompetensi' => $this->rating_kompetensi,
+                'rating_fasilitas' => $this->rating_fasilitas,
+                'rating_komentar' => $this->rating_komentar,
+            ],
+            auth()->user(),
+            $deviceIdentifier
+        );
 
-        $this->pengaduan->ratings()->create([
-            'user_id' => $userId,
-            'ip_address' => $deviceIdentifier,
-            'rating_pelayanan' => $this->rating_pelayanan,
-            'rating_respon' => $this->rating_respon,
-            'rating_kompetensi' => $this->rating_kompetensi,
-            'rating_fasilitas' => $this->rating_fasilitas,
-            'rating' => $averageRating,
-            'rating_komentar' => $this->rating_komentar,
-        ]);
-
-        $avgRating = round($this->pengaduan->ratings()->avg('rating'));
-        $avgPelayanan = round($this->pengaduan->ratings()->avg('rating_pelayanan'));
-        $avgRespon = round($this->pengaduan->ratings()->avg('rating_respon'));
-        $avgKompetensi = round($this->pengaduan->ratings()->avg('rating_kompetensi'));
-        $avgFasilitas = round($this->pengaduan->ratings()->avg('rating_fasilitas'));
-        
-        $this->pengaduan->update([
-            'rating' => $avgRating,
-            'rating_pelayanan' => $avgPelayanan,
-            'rating_respon' => $avgRespon,
-            'rating_kompetensi' => $avgKompetensi,
-            'rating_fasilitas' => $avgFasilitas,
-        ]);
+        if (!$rating) {
+            session()->flash('error', 'Anda atau perangkat Anda sudah mengirimkan feedback untuk aduan ini.');
+            return;
+        }
 
         $this->shouldShowFeedback = false;
         $this->showFeedbackForm = false;
-        
+
         $this->pengaduan->load('ratings.user');
 
         $this->dispatch('feedback-submitted');

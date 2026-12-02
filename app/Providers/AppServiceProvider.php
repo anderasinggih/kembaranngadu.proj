@@ -23,10 +23,13 @@ class AppServiceProvider extends ServiceProvider
         \Carbon\Carbon::setLocale('id');
         config(['app.locale' => 'id']);
 
-        // Load SMTP Settings from DB
+        \Illuminate\Support\Facades\Gate::policy(\App\Models\Pengaduan::class, \App\Policies\PengaduanPolicy::class);
+
+        // Load SMTP Settings from DB (cached)
         try {
             if (\Illuminate\Support\Facades\Schema::hasTable('settings')) {
-                $mailSettings = \App\Models\Setting::where('key', 'like', 'mail_%')->pluck('value', 'key');
+                $mailSettings = \App\Models\Setting::allCached()
+                    ->filter(fn($value, $key) => str_starts_with($key, 'mail_'));
                 
                 if ($mailSettings->isNotEmpty()) {
                     config([

@@ -52,7 +52,7 @@
 
             <div class="my-0.5 opacity-30 divider mt-0"></div>
             <x-menu-item title="Cetak Resi" icon="o-printer" class="!py-1 text-xs"
-                link="{{ route('print.resi', $this->pengaduan->id) }}" external target="_blank" />
+                link="{{ route('print.resi', $this->pengaduan->kode_tracking) }}" external target="_blank" />
             <div class="my-0.5 opacity-30 divider mt-0"></div>
             <x-menu-item title="Bagikan Laporan" icon="o-share" class="!py-1 text-xs"
                 onclick="nativeShare({{ json_encode('LAPORAN: ' . $this->pengaduan->judul) }}, {{ json_encode('📢 Bantu dukung laporan warga ini agar segera ditindaklanjuti melalui aplikasi Kembaran Ngadu.') }}, {{ json_encode(route('pengaduan.feed-detail', $this->pengaduan->kode_tracking)) }})" />

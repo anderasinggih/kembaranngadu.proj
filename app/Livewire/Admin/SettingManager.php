@@ -86,7 +86,7 @@ class SettingManager extends Component
     {
         abort_unless(in_array(auth()->user()->role, ['superadmin', 'admin']), 403);
 
-        $settings = Setting::all()->pluck('value', 'key');
+        $settings = Setting::allCached();
         
         $this->sop_waktu_pemrosesan = $settings['sop_waktu_pemrosesan'] ?? '';
         $this->sop_jam_operasional = $settings['sop_jam_operasional'] ?? '';

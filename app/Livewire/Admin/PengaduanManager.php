@@ -303,55 +303,16 @@ class PengaduanManager extends Component
         $this->validate($rules);
 
         $pengaduan = Pengaduan::findOrFail($this->selectedPengaduanId);
-        $path = null;
 
-        if ($this->update_foto) {
-            $manager = new ImageManager(new Driver());
-            $image = $manager->read($this->update_foto->getRealPath());
-            $image->orient();
-            
-            if ($image->width() > 500) {
-                $image->scale(width: 500);
-            }
-            
-            $filename = 'bukti_selesai/' . $this->update_foto->hashName();
-            $encoded = $image->toJpeg(50); // Compress to 50% quality
-            
-            Storage::disk('public')->put($filename, (string) $encoded);
-            $path = $filename;
-        }
+        $result = app(\App\Services\PengaduanService::class)->transitionStatus(
+            $pengaduan,
+            $this->update_status,
+            $this->update_keterangan,
+            $this->update_foto,
+            auth()->user()
+        );
 
-        $oldStatus = $pengaduan->status;
-        $isUpdateOnly = ($oldStatus === $this->update_status);
-        
-        $pengaduan->status = $this->update_status;
-        
-        // Simpan pesan penutup jika status selesai/ditolak
-        if ($this->update_status === 'selesai' || $this->update_status === 'ditolak') {
-            $pengaduan->pesan_penutup = $this->update_keterangan;
-            if ($this->update_status === 'selesai' && $path) {
-                $pengaduan->foto_penyelesaian = $path;
-            }
-        }
-
-        $pengaduan->save();
-
-        // Kirim Notifikasi Internal (Database)
-        if ($pengaduan->user) {
-            $pengaduan->user->notify(new StatusUpdateNotification($pengaduan));
-        }
-
-        PengaduanHistory::create([
-            'pengaduan_id' => $pengaduan->id,
-            'user_id' => auth()->id(),
-            'status_sebelumnya' => $oldStatus,
-            'status_baru' => $this->update_status,
-            'keterangan_admin' => $isUpdateOnly ? '[Update Progress] ' . $this->update_keterangan : $this->update_keterangan,
-            'foto_bukti' => $path,
-        ]);
-
-
-        $this->waLink = $pengaduan->generateWaLink($isUpdateOnly ? $this->update_keterangan : null);
+        $this->waLink = $pengaduan->generateWaLink($result['is_update_only'] ? $this->update_keterangan : null);
         $this->updatedKodeTracking = $pengaduan->kode_tracking;
 
         $this->reset('updateModal', 'update_status', 'update_foto', 'update_keterangan', 'selectedPengaduanId');

@@ -157,7 +157,7 @@ class PengaduanForm extends Component
 
             if ($pengaduan->status !== 'menunggu') {
                 session()->flash('error', 'Laporan yang sudah diproses tidak dapat diubah.');
-                return redirect()->route('dashboard');
+                return redirect()->route('beranda');
             }
 
             $this->isEdit = true;
@@ -262,55 +262,15 @@ class PengaduanForm extends Component
                 $data['guest_name'] = $this->guest_name;
                 $data['guest_wa'] = $this->guest_wa;
             }
-            $data['status'] = 'menunggu';
 
-            // Generate kode_tracking di dalam transaksi dengan row lock
-            // untuk mencegah race condition saat submit bersamaan.
-            // Hanya hitung record yang sudah punya kode_tracking valid (whereNotNull)
-            // agar record NULL dari bug lama tidak mengacaukan nomor urut.
-            $bulanRomawi = ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
-            $bulan = $bulanRomawi[now()->month - 1];
-            $tahun = now()->year;
+            $service = app(\App\Services\PengaduanService::class);
+            $pengaduan = $service->createReport($data, $user);
 
-            $pengaduan = DB::transaction(function () use ($data, $bulan, $tahun) {
-                // Generate 6 karakter acak penuh (kombinasi huruf besar & angka)
-                // Berbahan dasar: microtime + random byte agar unik
-                $generateCode = function() {
-                    $entropy = microtime(true) . bin2hex(random_bytes(4));
-                    return strtoupper(substr(base_convert(abs(crc32($entropy)), 10, 36), 0, 6));
-                };
-
-                $randomCode = $generateCode();
-
-                // Pastikan kode yang akan dipakai belum ada di database (safety net)
-                while (Pengaduan::where('kode_tracking', 'PKM-KBR/' . $randomCode . '/' . $bulan . '/' . $tahun)->exists()) {
-                    $randomCode = $generateCode();
-                }
-
-                $data['kode_tracking'] = 'PKM-KBR/' . $randomCode . '/' . $bulan . '/' . $tahun;
-
-                return Pengaduan::create($data);
-            });
-
-            PengaduanHistory::create([
-                'pengaduan_id' => $pengaduan->id,
-                'user_id' => $user ? $user->id : null,
-                'status_sebelumnya' => null,
-                'status_baru' => 'menunggu',
-                'keterangan_admin' => 'Laporan berhasil dibuat warga dan masuk ke antrean kecamatan.',
-            ]);
-
-            // Buat WA Admin redirection link
-            $waAdmin = Setting::where('key', 'whatsapp_admin')->first()?->value ?? '628123456789';
             $namaPelapor = $user ? $user->name : $this->guest_name;
-            $tgl = $this->tanggal_kejadian ? \Carbon\Carbon::parse($this->tanggal_kejadian)->format('d-m-Y') : now()->format('d-m-Y');
-            
-            $pesan = "Halo Admin Kecamatan Kembaran, saya ingin mengonfirmasi laporan pengaduan baru di website Kembaran Ngadu.\n\nDetail Laporan:\n- Kode Tracking: {$pengaduan->kode_tracking}\n- Nama Pelapor: {$namaPelapor}\n- Judul Laporan: {$this->judul}\n- Tanggal Kejadian: {$tgl}\n\nMohon untuk segera diverifikasi dan ditindaklanjuti. Terima kasih.";
-            
-            $this->waAdminLink = 'https://wa.me/' . preg_replace('/[^0-9]/', '', $waAdmin) . '?text=' . rawurlencode($pesan);
+            $this->waAdminLink = $service->buildAdminWhatsappConfirmUrl($pengaduan, $namaPelapor);
 
             session()->flash('success', 'Laporan berhasil disubmit. Kode Tracking Anda: ' . $pengaduan->kode_tracking);
-            
+
             $this->lastSavedId = $pengaduan->id;
             $this->lastTrackingCode = $pengaduan->kode_tracking;
             $this->showSuccessModal = true;

@@ -77,16 +77,19 @@ class Dashboard extends Component
             ->first();
 
         if ($pengaduan && $pengaduan->status === 'selesai') {
-            $averageRating = round(($this->rating_pelayanan + $this->rating_respon + $this->rating_kompetensi + $this->rating_fasilitas) / 4);
-
-            $pengaduan->update([
-                'rating' => $averageRating,
-                'rating_pelayanan' => $this->rating_pelayanan,
-                'rating_respon' => $this->rating_respon,
-                'rating_kompetensi' => $this->rating_kompetensi,
-                'rating_fasilitas' => $this->rating_fasilitas,
-                'rating_komentar' => $this->rating_komentar
-            ]);
+            $deviceIdentifier = request()->cookie('_kn_dfp') ?? request()->ip();
+            app(\App\Services\PengaduanService::class)->submitRating(
+                $pengaduan,
+                [
+                    'rating_pelayanan' => $this->rating_pelayanan,
+                    'rating_respon' => $this->rating_respon,
+                    'rating_kompetensi' => $this->rating_kompetensi,
+                    'rating_fasilitas' => $this->rating_fasilitas,
+                    'rating_komentar' => $this->rating_komentar,
+                ],
+                Auth::user(),
+                $deviceIdentifier
+            );
 
             $this->reset(['ratingModal', 'selectedPengaduanId', 'rating_pelayanan', 'rating_respon', 'rating_kompetensi', 'rating_fasilitas', 'rating_komentar']);
             session()->flash('success', 'Terima kasih atas penilaian Anda!');

@@ -231,5 +231,17 @@ test('admin common query console filters by ticket code, priority, and sla overd
         ->call('resetFilters')
         ->set('ticketCodeFilter', $freshTicket->kode_tracking)
         ->assertSee($freshTicket->kode_tracking)
-        ->assertDontSee($overdueTicket->kode_tracking);
+        ->assertDontSee($overdueTicket->kode_tracking)
+        ->call('inspectTicket', $freshTicket->id)
+        ->assertSet('inspectDrawer', true)
+        ->set('inspectorNote', 'Sudah koordinasi dengan Kasi Trantib')
+        ->call('saveInspectorNote')
+        ->set('selectedIds', [(string) $freshTicket->id, (string) $overdueTicket->id])
+        ->set('batch_status', 'diproses')
+        ->set('batch_keterangan', 'Disposisi massal ke tim lapangan')
+        ->call('saveBatchStatusUpdate');
+
+    expect($freshTicket->fresh()->catatan_internal)->toBe('Sudah koordinasi dengan Kasi Trantib');
+    expect($freshTicket->fresh()->status)->toBe('diproses');
+    expect($overdueTicket->fresh()->status)->toBe('diproses');
 });

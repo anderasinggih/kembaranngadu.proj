@@ -6,6 +6,18 @@
         finishedIds: @entangle('finishedIds'),
         lastSelectedIndex: null,
         copiedCode: null,
+        colMenuOpen: false,
+        cols: (() => {
+            try {
+                return JSON.parse(localStorage.getItem('kn_ows_cols_v1')) || { kategori: true, prioritas: true, sla: true, pelapor: true, waktu: true };
+            } catch {
+                return { kategori: true, prioritas: true, sla: true, pelapor: true, waktu: true };
+            }
+        })(),
+        toggleCol(key) {
+            this.cols[key] = !this.cols[key];
+            try { localStorage.setItem('kn_ows_cols_v1', JSON.stringify(this.cols)); } catch {}
+        },
         toggle(id, index, event, forceAllow = false) {
             if (!this.bulkMode && !forceAllow) return;
             id = String(id);
@@ -65,10 +77,10 @@
                 <div class="flex items-center gap-2">
                     <h1 class="text-lg sm:text-2xl font-black text-slate-900 tracking-tight">Common Query — Kelola Aduan</h1>
                     <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 uppercase tracking-wider">
-                        Ticket Console
+                        OWS Console
                     </span>
                 </div>
-                <p class="text-[11px] sm:text-xs text-slate-500">Pencarian multi-kriteria, pemantauan SLA, dan tindak lanjut tiket pengaduan warga.</p>
+                <p class="text-[11px] sm:text-xs text-slate-500">Pencarian multi-kriteria, pemantauan SLA, Quick Inspector, dan operasi batch tiket.</p>
             </div>
         </div>
 
@@ -126,13 +138,13 @@
     <div class="flex items-center gap-1.5 overflow-x-auto pb-2 mb-3 custom-scrollbar">
         @php
             $presets = [
-                ['key' => 'all', 'label' => 'Semua Tiket', 'count' => $summaryCounts['all'], 'tone' => 'slate'],
-                ['key' => 'active', 'label' => 'Open / Aktif', 'count' => $summaryCounts['active'], 'tone' => 'blue'],
-                ['key' => 'overdue', 'label' => 'Overdue SLA', 'count' => $summaryCounts['overdue'], 'tone' => 'rose'],
-                ['key' => 'urgent', 'label' => 'Prioritas Tinggi', 'count' => $summaryCounts['urgent'], 'tone' => 'amber'],
-                ['key' => 'menunggu', 'label' => 'Menunggu', 'count' => $summaryCounts['menunggu'], 'tone' => 'yellow'],
-                ['key' => 'diproses', 'label' => 'Diproses', 'count' => $summaryCounts['diproses'], 'tone' => 'sky'],
-                ['key' => 'selesai', 'label' => 'Selesai', 'count' => $summaryCounts['selesai'], 'tone' => 'emerald'],
+                ['key' => 'all', 'label' => 'Semua Tiket', 'count' => $summaryCounts['all']],
+                ['key' => 'active', 'label' => 'Open / Aktif', 'count' => $summaryCounts['active']],
+                ['key' => 'overdue', 'label' => 'Overdue SLA', 'count' => $summaryCounts['overdue']],
+                ['key' => 'urgent', 'label' => 'Prioritas Tinggi', 'count' => $summaryCounts['urgent']],
+                ['key' => 'menunggu', 'label' => 'Menunggu', 'count' => $summaryCounts['menunggu']],
+                ['key' => 'diproses', 'label' => 'Diproses', 'count' => $summaryCounts['diproses']],
+                ['key' => 'selesai', 'label' => 'Selesai', 'count' => $summaryCounts['selesai']],
             ];
         @endphp
         @foreach($presets as $p)
@@ -285,6 +297,10 @@
                     <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-bold">
                         {{ count($selectedIds) }} dipilih
                     </span>
+                    <button type="button" wire:click="openBatchUpdateModal"
+                        class="btn btn-xs bg-slate-800 hover:bg-slate-900 text-white border-0 rounded-md font-bold">
+                        <x-icon name="o-arrow-path" class="w-3 h-3" /> Update Status
+                    </button>
                     <template x-if="canBulkRefer">
                         <button type="button" wire:click="openLinkModal"
                             class="btn btn-xs btn-primary text-white rounded-md font-bold">
@@ -302,7 +318,25 @@
                 @endif
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 relative">
+                {{-- OWS Column Chooser --}}
+                <div class="hidden md:block relative" @click.outside="colMenuOpen = false">
+                    <button type="button" @click="colMenuOpen = !colMenuOpen"
+                        class="btn btn-xs btn-ghost border border-slate-300 bg-white rounded-md text-slate-700 font-semibold">
+                        <x-icon name="o-view-columns" class="w-3.5 h-3.5" /> Kolom
+                    </button>
+                    <div x-show="colMenuOpen" x-transition
+                        class="absolute right-0 mt-1 w-44 bg-white border border-slate-200 rounded-lg shadow-lg p-2 z-50 space-y-1 text-xs">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase px-1 pb-1 border-b border-slate-100">Tampilkan Kolom</p>
+                        @foreach(['kategori' => 'Kategori', 'prioritas' => 'Prioritas', 'sla' => 'SLA / Aging', 'pelapor' => 'Pelapor', 'waktu' => 'Waktu Masuk'] as $colKey => $colLabel)
+                        <label class="flex items-center gap-2 px-1 py-1 rounded hover:bg-slate-50 cursor-pointer">
+                            <input type="checkbox" class="checkbox checkbox-xs" :checked="cols.{{ $colKey }}" @change="toggleCol('{{ $colKey }}')" />
+                            <span class="font-medium text-slate-700">{{ $colLabel }}</span>
+                        </label>
+                        @endforeach
+                    </div>
+                </div>
+
                 <label class="text-[11px] font-semibold text-slate-500">Baris:</label>
                 <select wire:model.live="perPage" class="select select-xs rounded-md border-slate-300 bg-white text-xs font-semibold">
                     <option value="15">15</option>
@@ -323,12 +357,12 @@
                         </th>
                         <th class="py-2.5">Ticket ID</th>
                         <th class="py-2.5">Subjek & Lokasi</th>
-                        <th class="py-2.5">Kategori</th>
-                        <th class="py-2.5 text-center">Prioritas</th>
+                        <th class="py-2.5" x-show="cols.kategori">Kategori</th>
+                        <th class="py-2.5 text-center" x-show="cols.prioritas">Prioritas</th>
                         <th class="py-2.5 text-center">Status</th>
-                        <th class="py-2.5 text-center">SLA / Aging</th>
-                        <th class="py-2.5">Pelapor</th>
-                        <th class="py-2.5">Waktu Masuk</th>
+                        <th class="py-2.5 text-center" x-show="cols.sla">SLA / Aging</th>
+                        <th class="py-2.5" x-show="cols.pelapor">Pelapor</th>
+                        <th class="py-2.5" x-show="cols.waktu">Waktu Masuk</th>
                         <th class="py-2.5 px-3 text-right">Aksi</th>
                     </tr>
                 </thead>
@@ -336,24 +370,13 @@
                     @forelse($pengaduans as $index => $pengaduan)
                         @php
                             $sla = $this->getSlaBadgeData($pengaduan);
-                            $statusMap = [
-                                'menunggu' => ['label' => 'Menunggu', 'class' => 'bg-amber-50 text-amber-700 border-amber-200'],
-                                'diproses' => ['label' => 'Diproses', 'class' => 'bg-sky-50 text-sky-700 border-sky-200'],
-                                'selesai' => ['label' => 'Selesai', 'class' => 'bg-emerald-50 text-emerald-700 border-emerald-200'],
-                                'ditolak' => ['label' => 'Ditolak', 'class' => 'bg-rose-50 text-rose-700 border-rose-200'],
-                            ];
-                            $currStatus = $statusMap[$pengaduan->status] ?? ['label' => $pengaduan->status, 'class' => 'bg-slate-100 text-slate-700 border-slate-200'];
-                            $prioMap = [
-                                'tinggi' => 'bg-rose-50 text-rose-700 border-rose-200',
-                                'sedang' => 'bg-amber-50 text-amber-700 border-amber-200',
-                                'rendah' => 'bg-slate-100 text-slate-600 border-slate-200',
-                            ];
-                            $prioClass = $prioMap[$pengaduan->prioritas] ?? 'bg-slate-100 text-slate-600 border-slate-200';
+                            $currStatus = $this->getStatusBadge($pengaduan->status);
+                            $currPriority = $this->getPriorityBadge($pengaduan->prioritas);
                         @endphp
                         <tr class="transition-colors cursor-pointer hover:bg-blue-50/40 group {{ $index % 2 === 1 ? 'bg-slate-50/40' : 'bg-white' }}"
                             :class="selectedIds.includes(String({{ $pengaduan->id }})) ? '!bg-blue-50/90' : ''"
                             wire:key="desktop-{{ $pengaduan->id }}"
-                            @click="$wire.goToDetail(@js($pengaduan->kode_tracking))">
+                            @click="$wire.inspectTicket({{ $pengaduan->id }})">
                             <td class="px-3 py-2" @click.stop="">
                                 <input type="checkbox"
                                     class="checkbox checkbox-xs rounded"
@@ -390,13 +413,13 @@
                                 </div>
                             </td>
 
-                            <td class="py-2 whitespace-nowrap text-slate-700 font-medium">
+                            <td class="py-2 whitespace-nowrap text-slate-700 font-medium" x-show="cols.kategori">
                                 {{ $pengaduan->kategori?->nama ?? 'N/A' }}
                             </td>
 
-                            <td class="py-2 text-center whitespace-nowrap">
-                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase {{ $prioClass }}">
-                                    {{ $pengaduan->prioritas ?? 'sedang' }}
+                            <td class="py-2 text-center whitespace-nowrap" x-show="cols.prioritas">
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase {{ $currPriority['class'] }}">
+                                    {{ $currPriority['label'] }}
                                 </span>
                                 @if($pengaduan->dukungans_count >= 50)
                                     <span class="ml-0.5 inline-flex items-center px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9px] font-black" title="Dukungan warga >= 50">
@@ -413,79 +436,87 @@
                                 </span>
                             </td>
 
-                            <td class="py-2 text-center whitespace-nowrap">
+                            <td class="py-2 text-center whitespace-nowrap" x-show="cols.sla">
                                 <span class="inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] {{ $sla['badge'] }}">
                                     {{ $sla['label'] }}
                                 </span>
                             </td>
 
-                            <td class="py-2 whitespace-nowrap">
+                            <td class="py-2 whitespace-nowrap" x-show="cols.pelapor">
                                 <div class="font-semibold text-slate-800">{{ $pengaduan->user ? $pengaduan->user->name : ($pengaduan->guest_name ?? 'Guest') }}</div>
                                 <div class="text-[10px] text-slate-400 font-mono">{{ $pengaduan->user ? ($pengaduan->user->no_wa ?? 'Terdaftar') : ($pengaduan->guest_wa ?? 'Guest') }}</div>
                             </td>
 
-                            <td class="py-2 whitespace-nowrap text-slate-600 font-mono text-[11px]">
+                            <td class="py-2 whitespace-nowrap text-slate-600 font-mono text-[11px]" x-show="cols.waktu">
                                 {{ $pengaduan->created_at->format('d/m/y H:i') }}
                             </td>
 
                             <td class="px-3 py-2 text-right" @click.stop="">
-                                <x-dropdown class="dropdown-end {{ $loop->remaining < 3 ? 'dropdown-top' : '' }}">
-                                    <x-slot:trigger>
-                                        <x-button icon="o-ellipsis-horizontal"
-                                            class="btn-ghost border border-slate-200 rounded-lg btn-xs hover:bg-primary hover:text-white"
-                                            tooltip="Aksi Tiket" />
-                                    </x-slot:trigger>
+                                <div class="inline-flex items-center gap-1">
+                                    <button type="button" wire:click="inspectTicket({{ $pengaduan->id }})"
+                                        class="btn btn-ghost border border-slate-200 rounded-lg btn-xs text-slate-600 hover:text-primary" title="Quick Inspect">
+                                        <x-icon name="o-eye" class="w-3.5 h-3.5" />
+                                    </button>
+                                    <x-dropdown class="dropdown-end {{ $loop->remaining < 3 ? 'dropdown-top' : '' }}">
+                                        <x-slot:trigger>
+                                            <x-button icon="o-ellipsis-horizontal"
+                                                class="btn-ghost border border-slate-200 rounded-lg btn-xs hover:bg-primary hover:text-white"
+                                                tooltip="Aksi Tiket" />
+                                        </x-slot:trigger>
 
-                                    <div class="my-0.5 opacity-50 divider mt-0 px-2"><span class="text-[9px] font-bold uppercase tracking-tighter">Workflow Status</span></div>
+                                        <x-menu-item title="Buka Detail Penuh" icon="o-arrow-top-right-on-square" class="font-bold !py-1 text-xs"
+                                            link="{{ route('admin.pengaduan.detail', $pengaduan->kode_tracking) }}" wire:navigate />
+                                        <div class="my-0.5 opacity-50 divider mt-0 px-2"><span class="text-[9px] font-bold uppercase tracking-tighter">Workflow Status</span></div>
 
-                                    @if($pengaduan->status === 'menunggu')
-                                        <x-menu-item title="Mulai Proses" icon="o-arrow-path" class="font-bold text-info !py-1 text-xs"
-                                            wire:click="openUpdateStatusModal({{ $pengaduan->id }}, 'diproses')" />
-                                        <x-menu-item title="Tolak Laporan" icon="o-x-circle" class="text-error !py-1 text-xs"
-                                            wire:click="openUpdateStatusModal({{ $pengaduan->id }}, 'ditolak')" />
-                                    @endif
+                                        @if($pengaduan->status === 'menunggu')
+                                            <x-menu-item title="Mulai Proses" icon="o-arrow-path" class="font-bold text-info !py-1 text-xs"
+                                                wire:click="openUpdateStatusModal({{ $pengaduan->id }}, 'diproses')" />
+                                            <x-menu-item title="Tolak Laporan" icon="o-x-circle" class="text-error !py-1 text-xs"
+                                                wire:click="openUpdateStatusModal({{ $pengaduan->id }}, 'ditolak')" />
+                                        @endif
 
-                                    @if(!in_array($pengaduan->status, ['selesai', 'ditolak'], true))
+                                        @if(!in_array($pengaduan->status, ['selesai', 'ditolak'], true))
+                                            <div class="my-0.5 opacity-30 divider mt-0"></div>
+                                            <x-menu-item title="Rujuk (Duplikat)" icon="o-document-duplicate" class="font-bold text-primary !py-1 text-xs"
+                                                wire:click="openLinkModal({{ $pengaduan->id }})" />
+                                        @endif
+
+                                        @if($pengaduan->status === 'diproses')
+                                            <div class="my-0.5 opacity-30 divider mt-0"></div>
+                                            <x-menu-item title="Tambah Progres" icon="o-pencil" class="font-bold text-info !py-1 text-xs"
+                                                wire:click="openUpdateStatusModal({{ $pengaduan->id }}, 'diproses')" />
+                                            <x-menu-item title="Selesaikan" icon="o-check-circle" class="font-bold text-success !py-1 text-xs"
+                                                wire:click="openUpdateStatusModal({{ $pengaduan->id }}, 'selesai')" />
+                                            <x-menu-item title="Batalkan" icon="o-clock" class="!py-1 text-xs"
+                                                wire:click="openUpdateStatusModal({{ $pengaduan->id }}, 'menunggu')" />
+                                        @endif
+
+                                        @if($pengaduan->status === 'selesai')
+                                            <x-menu-item title="Buka Kembali" icon="o-arrow-path" class="!py-1 text-xs"
+                                                wire:click="openUpdateStatusModal({{ $pengaduan->id }}, 'diproses')" />
+                                        @endif
+
+                                        @if($pengaduan->status === 'ditolak')
+                                            <x-menu-item title="Pulihkan" icon="o-clock" class="!py-1 text-xs"
+                                                wire:click="openUpdateStatusModal({{ $pengaduan->id }}, 'menunggu')" />
+                                        @endif
+
                                         <div class="my-0.5 opacity-30 divider mt-0"></div>
-                                        <x-menu-item title="Rujuk (Duplikat)" icon="o-document-duplicate" class="font-bold text-primary !py-1 text-xs"
-                                            wire:click="openLinkModal({{ $pengaduan->id }})" />
-                                    @endif
+                                        <x-menu-item title="Cetak Resi" icon="o-printer" class="!py-1 text-xs"
+                                            link="{{ route('print.resi', $pengaduan->kode_tracking) }}" external target="_blank" />
 
-                                    @if($pengaduan->status === 'diproses')
+                                        @if($pengaduan->user?->no_wa || $pengaduan->guest_wa)
+                                        <x-menu-item title="WhatsApp" icon="o-chat-bubble-left-right" class="text-green-600 font-bold !py-1 text-xs"
+                                            link="{{ $pengaduan->generateWaLink() }}" external target="_blank" />
+                                        @endif
+
+                                        @if(auth()->user()->role === 'superadmin')
                                         <div class="my-0.5 opacity-30 divider mt-0"></div>
-                                        <x-menu-item title="Tambah Progres" icon="o-pencil" class="font-bold text-info !py-1 text-xs"
-                                            wire:click="openUpdateStatusModal({{ $pengaduan->id }}, 'diproses')" />
-                                        <x-menu-item title="Selesaikan" icon="o-check-circle" class="font-bold text-success !py-1 text-xs"
-                                            wire:click="openUpdateStatusModal({{ $pengaduan->id }}, 'selesai')" />
-                                        <x-menu-item title="Batalkan" icon="o-clock" class="!py-1 text-xs"
-                                            wire:click="openUpdateStatusModal({{ $pengaduan->id }}, 'menunggu')" />
-                                    @endif
-
-                                    @if($pengaduan->status === 'selesai')
-                                        <x-menu-item title="Buka Kembali" icon="o-arrow-path" class="!py-1 text-xs"
-                                            wire:click="openUpdateStatusModal({{ $pengaduan->id }}, 'diproses')" />
-                                    @endif
-
-                                    @if($pengaduan->status === 'ditolak')
-                                        <x-menu-item title="Pulihkan" icon="o-clock" class="!py-1 text-xs"
-                                            wire:click="openUpdateStatusModal({{ $pengaduan->id }}, 'menunggu')" />
-                                    @endif
-
-                                    <div class="my-0.5 opacity-30 divider mt-0"></div>
-                                    <x-menu-item title="Cetak Resi" icon="o-printer" class="!py-1 text-xs"
-                                        link="{{ route('print.resi', $pengaduan->kode_tracking) }}" external target="_blank" />
-
-                                    @if($pengaduan->user?->no_wa || $pengaduan->guest_wa)
-                                    <x-menu-item title="WhatsApp" icon="o-chat-bubble-left-right" class="text-green-600 font-bold !py-1 text-xs"
-                                        link="{{ $pengaduan->generateWaLink() }}" external target="_blank" />
-                                    @endif
-
-                                    @if(auth()->user()->role === 'superadmin')
-                                    <div class="my-0.5 opacity-30 divider mt-0"></div>
-                                    <x-menu-item title="Hapus Permanen" icon="o-trash" class="text-error font-black !py-1 text-xs"
-                                        wire:click="forceDelete({{ $pengaduan->id }})" wire:confirm="PERINGATAN: Laporan ini akan dihapus permanen beserta seluruh riwayat dan datanya. Tindakan ini tidak dapat dibatalkan. Lanjutkan?" />
-                                    @endif
-                                </x-dropdown>
+                                        <x-menu-item title="Hapus Permanen" icon="o-trash" class="text-error font-black !py-1 text-xs"
+                                            wire:click="forceDelete({{ $pengaduan->id }})" wire:confirm="PERINGATAN: Laporan ini akan dihapus permanen beserta seluruh riwayat dan datanya. Tindakan ini tidak dapat dibatalkan. Lanjutkan?" />
+                                        @endif
+                                    </x-dropdown>
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -510,18 +541,12 @@
             @forelse($pengaduans as $index => $pengaduan)
                 @php
                     $sla = $this->getSlaBadgeData($pengaduan);
-                    $statusMap = [
-                        'menunggu' => ['label' => 'Menunggu', 'class' => 'bg-amber-50 text-amber-700 border-amber-200'],
-                        'diproses' => ['label' => 'Diproses', 'class' => 'bg-sky-50 text-sky-700 border-sky-200'],
-                        'selesai' => ['label' => 'Selesai', 'class' => 'bg-emerald-50 text-emerald-700 border-emerald-200'],
-                        'ditolak' => ['label' => 'Ditolak', 'class' => 'bg-rose-50 text-rose-700 border-rose-200'],
-                    ];
-                    $currStatus = $statusMap[$pengaduan->status] ?? ['label' => $pengaduan->status, 'class' => 'bg-slate-100 text-slate-700 border-slate-200'];
+                    $currStatus = $this->getStatusBadge($pengaduan->status);
                 @endphp
                 <div class="p-3 transition-colors"
                     :class="selectedIds.includes(String({{ $pengaduan->id }})) ? 'bg-blue-50' : 'bg-white'"
                     wire:key="mobile-{{ $pengaduan->id }}"
-                    @click="bulkMode ? toggle({{ $pengaduan->id }}, {{ $index }}, $event) : $wire.goToDetail(@js($pengaduan->kode_tracking))">
+                    @click="bulkMode ? toggle({{ $pengaduan->id }}, {{ $index }}, $event) : $wire.inspectTicket({{ $pengaduan->id }})">
                     <div class="flex items-start justify-between gap-2">
                         <div class="flex items-center gap-2 min-w-0">
                             @if($bulkMode)
@@ -560,6 +585,176 @@
             </div>
         </div>
     </div>
+
+    {{-- OWS Quick Inspector Slide-Over Drawer --}}
+    @if($inspectDrawer && $inspectedTicket)
+        @php
+            $dStatus = $this->getStatusBadge($inspectedTicket->status);
+            $dPriority = $this->getPriorityBadge($inspectedTicket->prioritas);
+        @endphp
+        <div class="fixed inset-0 z-[100] flex justify-end bg-slate-900/40 backdrop-blur-[1px]" wire:click.self="closeInspector">
+            <div class="w-full max-w-lg bg-white h-full shadow-2xl border-l border-slate-200 flex flex-col overflow-hidden">
+                {{-- Drawer Header --}}
+                <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-3 shrink-0">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono text-xs font-bold text-sky-300">{{ $inspectedTicket->kode_tracking }}</span>
+                            <button type="button" @click="copyTicket(@js($inspectedTicket->kode_tracking))" class="text-slate-300 hover:text-white text-[11px]">
+                                <span x-show="copiedCode !== @js($inspectedTicket->kode_tracking)">Salin</span>
+                                <span x-show="copiedCode === @js($inspectedTicket->kode_tracking)" class="text-emerald-400 font-bold">Tersalin ✓</span>
+                            </button>
+                        </div>
+                        <h3 class="font-bold text-sm truncate mt-0.5">{{ $inspectedTicket->judul }}</h3>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <a href="{{ route('admin.pengaduan.detail', $inspectedTicket->kode_tracking) }}" wire:navigate
+                            class="btn btn-xs bg-white/15 hover:bg-white/25 text-white border-0 rounded-md">
+                            Detail Penuh ↗
+                        </a>
+                        <button type="button" wire:click="closeInspector" class="btn btn-xs btn-ghost text-slate-300 hover:text-white">✕</button>
+                    </div>
+                </div>
+
+                {{-- Drawer Body --}}
+                <div class="flex-1 overflow-y-auto p-4 space-y-4 custom-scrollbar">
+                    {{-- Status + Priority + SLA Progress --}}
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5">
+                                <span class="px-2 py-0.5 rounded-md border text-[11px] font-bold {{ $dStatus['class'] }}">{{ $dStatus['label'] }}</span>
+                                <span class="px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase {{ $dPriority['class'] }}">{{ $dPriority['label'] }}</span>
+                            </div>
+                            @if($inspectedSla)
+                                <span class="px-2 py-0.5 rounded-md border text-[10px] {{ $inspectedSla['badge'] }}">{{ $inspectedSla['label'] }}</span>
+                            @endif
+                        </div>
+
+                        @if($inspectedSla)
+                            <div>
+                                <div class="flex justify-between text-[10px] text-slate-500 mb-1">
+                                    <span>SLA Target: {{ $inspectedTicket->kategori?->sla_hari ?? 3 }} hari</span>
+                                    <span>{{ $inspectedSla['deadline'] ? 'Batas: ' . $inspectedSla['deadline'] : 'Selesai / Ditutup' }}</span>
+                                </div>
+                                <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                                    <div class="h-full {{ $inspectedSla['bar_class'] }} transition-all" style="width: {{ $inspectedSla['percent'] }}%"></div>
+                                </div>
+                            </div>
+                        @endif
+                    </div>
+
+                    {{-- Metadata Grid --}}
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div class="p-2.5 rounded-lg border border-slate-200">
+                            <p class="text-[10px] font-bold text-slate-400 uppercase">Pelapor</p>
+                            <p class="font-bold text-slate-800 mt-0.5">{{ $inspectedTicket->user ? $inspectedTicket->user->name : ($inspectedTicket->guest_name ?? 'Guest') }}</p>
+                            <p class="text-[11px] text-slate-500 font-mono">{{ $inspectedTicket->user ? ($inspectedTicket->user->no_wa ?? '-') : ($inspectedTicket->guest_wa ?? '-') }}</p>
+                        </div>
+                        <div class="p-2.5 rounded-lg border border-slate-200">
+                            <p class="text-[10px] font-bold text-slate-400 uppercase">Kategori & Dukungan</p>
+                            <p class="font-bold text-slate-800 mt-0.5">{{ $inspectedTicket->kategori?->nama ?? '-' }}</p>
+                            <p class="text-[11px] text-slate-500">{{ $inspectedTicket->dukungans_count }} dukungan warga</p>
+                        </div>
+                        <div class="col-span-2 p-2.5 rounded-lg border border-slate-200">
+                            <p class="text-[10px] font-bold text-slate-400 uppercase">Lokasi Kejadian</p>
+                            <p class="text-slate-700 mt-0.5">{{ $inspectedTicket->lokasi_kejadian ?: '-' }}</p>
+                        </div>
+                    </div>
+
+                    {{-- Description --}}
+                    <div class="p-3 rounded-lg border border-slate-200">
+                        <p class="text-[10px] font-bold text-slate-400 uppercase mb-1">Uraian Aduan</p>
+                        <p class="text-xs text-slate-700 whitespace-pre-line leading-relaxed">{{ $inspectedTicket->deskripsi }}</p>
+                    </div>
+
+                    {{-- Inline Catatan Internal --}}
+                    <div class="p-3 rounded-lg border border-amber-200 bg-amber-50/50 space-y-2">
+                        <p class="text-[10px] font-bold text-amber-800 uppercase">Catatan Internal Petugas</p>
+                        <textarea wire:model="inspectorNote" rows="2"
+                            placeholder="Tambahkan catatan koordinasi internal..."
+                            class="textarea textarea-sm w-full rounded-lg border-amber-300 bg-white text-xs"></textarea>
+                        <div class="flex justify-end">
+                            <button type="button" wire:click="saveInspectorNote"
+                                class="btn btn-xs bg-amber-600 hover:bg-amber-700 text-white border-0 rounded-md font-bold">
+                                Simpan Catatan
+                            </button>
+                        </div>
+                    </div>
+
+                    {{-- Audit Trail Timeline --}}
+                    <div>
+                        <p class="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Audit Trail ({{ $inspectedTicket->histories->count() }})</p>
+                        <div class="space-y-2 border-l-2 border-slate-200 ml-2 pl-3">
+                            @foreach($inspectedTicket->histories as $h)
+                                <div class="text-xs relative">
+                                    <span class="w-2 h-2 rounded-full bg-primary absolute -left-[17px] top-1.5"></span>
+                                    <div class="flex items-center justify-between text-[10px] text-slate-400">
+                                        <span class="font-bold text-slate-700 uppercase">{{ $h->status_baru }}</span>
+                                        <span>{{ $h->created_at->format('d/m/y H:i') }}</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-600 mt-0.5">{{ $h->keterangan_admin }}</p>
+                                    @if($h->user)
+                                        <p class="text-[10px] text-slate-400">oleh {{ $h->user->name }}</p>
+                                    @endif
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Drawer Quick Workflow Footer --}}
+                <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        @if($inspectedTicket->status === 'menunggu')
+                            <button type="button" wire:click="openUpdateStatusModal({{ $inspectedTicket->id }}, 'diproses')" class="btn btn-xs btn-info text-white rounded-md font-bold">Proses</button>
+                            <button type="button" wire:click="openUpdateStatusModal({{ $inspectedTicket->id }}, 'ditolak')" class="btn btn-xs btn-error text-white rounded-md font-bold">Tolak</button>
+                        @elseif($inspectedTicket->status === 'diproses')
+                            <button type="button" wire:click="openUpdateStatusModal({{ $inspectedTicket->id }}, 'selesai')" class="btn btn-xs btn-success text-white rounded-md font-bold">Selesaikan</button>
+                            <button type="button" wire:click="openUpdateStatusModal({{ $inspectedTicket->id }}, 'diproses')" class="btn btn-xs btn-outline rounded-md font-bold">+ Progres</button>
+                        @endif
+                        @if(!in_array($inspectedTicket->status, ['selesai', 'ditolak'], true))
+                            <button type="button" wire:click="openLinkModal({{ $inspectedTicket->id }})" class="btn btn-xs btn-outline btn-primary rounded-md font-bold">Rujuk</button>
+                        @endif
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <a href="{{ route('print.resi', $inspectedTicket->kode_tracking) }}" target="_blank" class="btn btn-xs btn-ghost border border-slate-300 rounded-md">Resi</a>
+                        @if($inspectedTicket->user?->no_wa || $inspectedTicket->guest_wa)
+                            <a href="{{ $inspectedTicket->generateWaLink() }}" target="_blank" class="btn btn-xs bg-emerald-600 text-white border-0 rounded-md">WA</a>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    <!-- Modal Batch Update Status -->
+    <x-modal wire:model="batchUpdateModal" title="Update Status Massal" subtitle="Terapkan perubahan status dan catatan audit trail ke seluruh tiket terpilih.">
+        <x-form wire:submit="saveBatchStatusUpdate">
+            <div class="space-y-3">
+                <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700">
+                    Jumlah tiket terpilih: <span class="text-primary font-black">{{ count($selectedIds) }} tiket</span>
+                </div>
+
+                <div>
+                    <label class="label pb-1"><span class="label-text font-bold text-xs">Status Tujuan</span></label>
+                    <select wire:model="batch_status" class="select select-bordered w-full rounded-xl text-sm">
+                        <option value="menunggu">Menunggu</option>
+                        <option value="diproses">Diproses</option>
+                        <option value="selesai">Selesai</option>
+                        <option value="ditolak">Ditolak</option>
+                    </select>
+                </div>
+
+                <x-textarea label="Catatan / Tindak Lanjut Massal" wire:model="batch_keterangan"
+                    placeholder="Contoh: Tiket telah didisposisikan ke tim lapangan untuk peninjauan..." rows="3" required />
+            </div>
+
+            <x-slot:actions>
+                <x-button label="Batal" @click="$wire.batchUpdateModal = false" class="btn-ghost" />
+                <x-button label="Terapkan ke {{ count($selectedIds) }} Tiket" type="submit" icon="o-check-circle" class="btn-primary text-white"
+                    spinner="saveBatchStatusUpdate" />
+            </x-slot:actions>
+        </x-form>
+    </x-modal>
 
     <!-- Modal Update Status -->
     <x-modal wire:model="updateModal" :title="$update_status === 'diproses' && ($selectedPengaduanId ? \App\Models\Pengaduan::find($selectedPengaduanId)?->status : '') === 'diproses' ? 'Tambah Update Progres' : 'Perbarui Status Laporan'"
@@ -721,6 +916,9 @@
                 {{ count($selectedIds) }}
             </div>
             <div class="flex items-center gap-1.5">
+                <x-button label="Status" icon="o-arrow-path"
+                    class="btn-xs bg-slate-800 text-white rounded-full font-bold shadow-sm border-0"
+                    wire:click="openBatchUpdateModal" />
                 <template x-if="canBulkRefer">
                     <x-button label="Rujuk" icon="o-document-duplicate"
                         class="btn-xs btn-primary text-white rounded-full font-bold shadow-sm"

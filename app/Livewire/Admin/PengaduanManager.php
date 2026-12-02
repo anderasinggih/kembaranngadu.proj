@@ -2,20 +2,19 @@
 
 namespace App\Livewire\Admin;
 
+use App\Enums\TicketPriority;
+use App\Enums\TicketStatus;
 use App\Models\Kategori;
 use App\Models\Pengaduan;
-use App\Models\PengaduanHistory;
-use App\Notifications\Pengaduan\StatusUpdateNotification;
 use App\Services\PengaduanService;
-use Illuminate\Database\Eloquent\Builder;
+use App\Services\ReportExportService;
+use App\Services\SlaService;
+use App\Services\TicketQueryService;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
-use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Style\Fill;
-use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class PengaduanManager extends Component
 {
@@ -63,15 +62,25 @@ class PengaduanManager extends Component
     public $waLink = null;
     public $updatedKodeTracking = null;
 
+    // Batch Status Modal State
+    public bool $batchUpdateModal = false;
+    public string $batch_status = 'diproses';
+    public string $batch_keterangan = '';
+
+    // Quick Inspector Drawer State
+    public bool $inspectDrawer = false;
+    public ?int $inspectedId = null;
+    public string $inspectorNote = '';
+
     // Referral / Link Properties
     public $linkModal = false;
     public $searchLinkedQuery = '';
     public $linkedReports = [];
     public $pengaduanToLink = null;
 
-    public function mount()
+    public function mount(): void
     {
-        abort_unless(in_array(auth()->user()->role, ['superadmin', 'admin', 'petugas']), 403);
+        abort_unless(in_array(auth()->user()->role, ['superadmin', 'admin', 'petugas'], true), 403);
     }
 
     public function updated($property): void
@@ -82,6 +91,20 @@ class PengaduanManager extends Component
         ], true)) {
             $this->resetPage();
         }
+    }
+
+    protected function queryFilters(): array
+    {
+        return [
+            'ticketCode' => $this->ticketCodeFilter,
+            'search' => $this->search,
+            'status' => $this->statusFilter,
+            'prioritas' => $this->prioritasFilter,
+            'kategori_id' => $this->kategoriFilter,
+            'startDate' => $this->startDate,
+            'endDate' => $this->endDate,
+            'sla' => $this->slaFilter,
+        ];
     }
 
     public function applyPreset(string $preset): void
@@ -110,7 +133,7 @@ class PengaduanManager extends Component
         $this->resetPage();
     }
 
-    public function toggleBulkMode()
+    public function toggleBulkMode(): void
     {
         $this->bulkMode = !$this->bulkMode;
         if (!$this->bulkMode) {
@@ -124,7 +147,41 @@ class PengaduanManager extends Component
         return $this->redirect(route('admin.pengaduan.detail', $kode_tracking), navigate: true);
     }
 
-    public function openLinkModal($id = null)
+    // --- Quick Inspector Drawer (OWS Ticket Preview) ---
+    public function inspectTicket(int $id): void
+    {
+        $ticket = Pengaduan::findOrFail($id);
+        $this->inspectedId = $ticket->id;
+        $this->inspectorNote = (string) ($ticket->catatan_internal ?? '');
+        $this->inspectDrawer = true;
+    }
+
+    public function closeInspector(): void
+    {
+        $this->inspectDrawer = false;
+        $this->inspectedId = null;
+        $this->inspectorNote = '';
+    }
+
+    public function saveInspectorNote(): void
+    {
+        if (!$this->inspectedId) {
+            return;
+        }
+
+        $this->validate([
+            'inspectorNote' => 'nullable|string|max:2000',
+        ]);
+
+        Pengaduan::where('id', $this->inspectedId)->update([
+            'catatan_internal' => $this->inspectorNote,
+        ]);
+
+        session()->flash('success', 'Catatan internal berhasil disimpan.');
+    }
+
+    // --- Referral / Duplicate Link ---
+    public function openLinkModal($id = null): void
     {
         if ($id) {
             $this->selectedIds = [(string) $id];
@@ -152,7 +209,7 @@ class PengaduanManager extends Component
         $this->linkModal = true;
     }
 
-    public function updatedSearchLinkedQuery()
+    public function updatedSearchLinkedQuery(): void
     {
         if (strlen($this->searchLinkedQuery) < 3) {
             $this->linkedReports = [];
@@ -171,42 +228,16 @@ class PengaduanManager extends Component
             ->toArray();
     }
 
-    public function linkToReport($targetId)
+    public function linkToReport($targetId, PengaduanService $service): void
     {
         $targetReport = Pengaduan::findOrFail($targetId);
         $count = 0;
 
         foreach ($this->selectedIds as $id) {
             $pengaduan = Pengaduan::find($id);
-            if (!$pengaduan || in_array($pengaduan->status, ['selesai', 'ditolak'], true)) {
-                continue;
+            if ($pengaduan && $service->referToReport($pengaduan, $targetReport, auth()->user(), true)) {
+                $count++;
             }
-
-            $oldStatus = $pengaduan->status;
-
-            $pengaduan->linked_id = $targetReport->id;
-            $pengaduan->status = 'selesai';
-            $pengaduan->foto_penyelesaian = $targetReport->foto_penyelesaian;
-            $pengaduan->pesan_penutup = "Masalah pada laporan ini telah diselesaikan sebelumnya dengan merujuk pada laporan: "
-                . $targetReport->kode_tracking
-                . ". Seluruh keterangan penyelesaian ini adalah hasil tindak lanjut dari laporan referensi tersebut. \n\n"
-                . $targetReport->pesan_penutup;
-            $pengaduan->save();
-
-            PengaduanHistory::create([
-                'pengaduan_id' => $pengaduan->id,
-                'user_id' => auth()->id(),
-                'status_sebelumnya' => $oldStatus,
-                'status_baru' => 'selesai',
-                'keterangan_admin' => 'Laporan dirujuk ke laporan selesai (' . $targetReport->kode_tracking . ') [Bulk Action]',
-                'foto_bukti' => $targetReport->foto_penyelesaian,
-            ]);
-
-            if ($pengaduan->user) {
-                $pengaduan->user->notify(new StatusUpdateNotification($pengaduan));
-            }
-
-            $count++;
         }
 
         $this->linkModal = false;
@@ -215,134 +246,54 @@ class PengaduanManager extends Component
         session()->flash('success', $count . ' laporan berhasil dirujuk dan diselesaikan.');
     }
 
-    public function toggleAll()
+    // --- Selection & Batch Operations ---
+    public function toggleAll(TicketQueryService $queryService): void
     {
         if ($this->selectAll) {
             $this->selectedIds = [];
             $this->selectAll = false;
         } else {
-            $this->selectedIds = $this->getFilteredIds()
+            $this->selectedIds = $queryService->buildFilteredQuery($this->queryFilters())
+                ->pluck('id')
                 ->map(fn($id) => (string) $id)
                 ->toArray();
             $this->selectAll = true;
         }
     }
 
-    public function toggleSelection($id)
+    public function openBatchUpdateModal(): void
     {
-        $id = (int) $id;
-        $currentIds = collect($this->selectedIds)->map(fn($val) => (int) $val);
-
-        if ($currentIds->contains($id)) {
-            $this->selectedIds = $currentIds->reject(fn($val) => $val === $id)->values()->toArray();
-        } else {
-            $this->selectedIds = $currentIds->push($id)->unique()->values()->toArray();
-        }
-
-        $totalVisible = $this->getFilteredIds()->count();
-        $this->selectAll = count($this->selectedIds) === $totalVisible && $totalVisible > 0;
-    }
-
-    /**
-     * Build the filtered Pengaduan query shared by table view, bulk selection, and export.
-     */
-    protected function buildFilteredQuery(): Builder
-    {
-        $query = Pengaduan::query();
-
-        if ($this->ticketCodeFilter) {
-            $query->where('kode_tracking', 'like', '%' . trim($this->ticketCodeFilter) . '%');
-        }
-
-        if ($this->search) {
-            $term = trim($this->search);
-            $query->where(function ($q) use ($term) {
-                $q->where('judul', 'like', '%' . $term . '%')
-                  ->orWhere('deskripsi', 'like', '%' . $term . '%')
-                  ->orWhere('kode_tracking', 'like', '%' . $term . '%')
-                  ->orWhere('lokasi_kejadian', 'like', '%' . $term . '%')
-                  ->orWhere('guest_name', 'like', '%' . $term . '%')
-                  ->orWhere('guest_wa', 'like', '%' . $term . '%')
-                  ->orWhereHas('user', function ($uq) use ($term) {
-                      $uq->where('name', 'like', '%' . $term . '%')
-                        ->orWhere('no_wa', 'like', '%' . $term . '%');
-                  })
-                  ->orWhereHas('kategori', function ($kq) use ($term) {
-                      $kq->where('nama', 'like', '%' . $term . '%');
-                  });
-            });
-        }
-
-        if ($this->statusFilter) {
-            $query->where('status', $this->statusFilter);
-        }
-
-        if ($this->prioritasFilter) {
-            $query->where('prioritas', $this->prioritasFilter);
-        }
-
-        if ($this->kategoriFilter) {
-            $query->where('kategori_id', $this->kategoriFilter);
-        }
-
-        if ($this->startDate) {
-            $query->whereDate('created_at', '>=', $this->startDate);
-        }
-
-        if ($this->endDate) {
-            $query->whereDate('created_at', '<=', $this->endDate);
-        }
-
-        if ($this->slaFilter) {
-            $this->applySlaFilter($query, $this->slaFilter);
-        }
-
-        return $query;
-    }
-
-    /**
-     * Apply cross-database SLA filter using category SLA hours.
-     */
-    protected function applySlaFilter(Builder $query, string $slaFilter): void
-    {
-        if ($slaFilter === 'active_only') {
-            $query->whereIn('status', ['menunggu', 'diproses']);
+        if (empty($this->selectedIds)) {
+            session()->flash('error', 'Pilih minimal satu tiket terlebih dahulu.');
             return;
         }
 
-        $kategoris = Kategori::withTrashed()->pluck('sla_hari', 'id');
-        if ($kategoris->isEmpty()) {
-            return;
-        }
-
-        $query->whereIn('status', ['menunggu', 'diproses'])->where(function ($outer) use ($kategoris, $slaFilter) {
-            foreach ($kategoris as $katId => $slaHari) {
-                $slaHours = max(1, (int) ($slaHari ?: 3)) * 24;
-                $deadlineCutoff = now()->subHours($slaHours);
-                $warningCutoff = now()->subHours((int) floor($slaHours * 0.75));
-
-                $outer->orWhere(function ($q) use ($katId, $slaFilter, $deadlineCutoff, $warningCutoff) {
-                    $q->where('kategori_id', $katId);
-
-                    if ($slaFilter === 'overdue') {
-                        $q->where('created_at', '<', $deadlineCutoff);
-                    } elseif ($slaFilter === 'warning') {
-                        $q->where('created_at', '>=', $deadlineCutoff)
-                          ->where('created_at', '<=', $warningCutoff);
-                    } elseif ($slaFilter === 'ontrack') {
-                        $q->where('created_at', '>', $warningCutoff);
-                    }
-                });
-            }
-        });
+        $this->batch_status = 'diproses';
+        $this->batch_keterangan = '';
+        $this->batchUpdateModal = true;
     }
 
-    protected function getFilteredIds()
+    public function saveBatchStatusUpdate(PengaduanService $service): void
     {
-        return $this->buildFilteredQuery()->pluck('id');
+        $this->validate([
+            'batch_status' => 'required|in:menunggu,diproses,selesai,ditolak',
+            'batch_keterangan' => 'required|string|min:5|max:1000',
+        ]);
+
+        $count = $service->batchTransitionStatus(
+            $this->selectedIds,
+            $this->batch_status,
+            $this->batch_keterangan,
+            auth()->user()
+        );
+
+        $this->batchUpdateModal = false;
+        $this->selectedIds = [];
+        $this->selectAll = false;
+        session()->flash('success', $count . ' tiket berhasil diperbarui statusnya secara massal.');
     }
 
-    public function startWaBlast()
+    public function startWaBlast(): void
     {
         if (empty($this->selectedIds)) {
             session()->flash('error', 'Pilih minimal satu laporan.');
@@ -373,7 +324,7 @@ class PengaduanManager extends Component
         $this->waBlastModal = true;
     }
 
-    public function nextWaBlast()
+    public function nextWaBlast(): void
     {
         if ($this->waBlastCurrentIndex < count($this->waBlastQueue) - 1) {
             $this->waBlastCurrentIndex++;
@@ -385,7 +336,8 @@ class PengaduanManager extends Component
         }
     }
 
-    public function openUpdateStatusModal($id, $newStatus)
+    // --- Single Status Transition ---
+    public function openUpdateStatusModal($id, $newStatus): void
     {
         $this->selectedPengaduanId = $id;
         $this->update_status = $newStatus;
@@ -394,7 +346,7 @@ class PengaduanManager extends Component
         $this->updateModal = true;
     }
 
-    public function saveStatusUpdate()
+    public function saveStatusUpdate(PengaduanService $service): void
     {
         $rules = [
             'selectedPengaduanId' => 'required|exists:pengaduans,id',
@@ -403,7 +355,7 @@ class PengaduanManager extends Component
             'update_foto' => 'nullable|image|max:5120',
         ];
 
-        if ($this->update_status === 'selesai' || $this->update_status === 'ditolak') {
+        if (in_array($this->update_status, ['selesai', 'ditolak'], true)) {
             $rules['update_keterangan'] = 'required|string|min:5';
         }
 
@@ -411,7 +363,7 @@ class PengaduanManager extends Component
 
         $pengaduan = Pengaduan::findOrFail($this->selectedPengaduanId);
 
-        $result = app(PengaduanService::class)->transitionStatus(
+        $result = $service->transitionStatus(
             $pengaduan,
             $this->update_status,
             $this->update_keterangan,
@@ -426,62 +378,23 @@ class PengaduanManager extends Component
         session()->flash('success', 'Status laporan berhasil diperbarui.');
     }
 
-    public function clearWaLink()
+    public function clearWaLink(): void
     {
         $this->waLink = null;
         $this->updatedKodeTracking = null;
     }
 
-    public function exportExcel()
+    public function exportExcel(TicketQueryService $queryService, ReportExportService $exportService)
     {
-        $pengaduans = $this->buildFilteredQuery()
+        $pengaduans = $queryService->buildFilteredQuery($this->queryFilters())
             ->with(['user', 'kategori'])
             ->latest()
             ->get();
 
-        $spreadsheet = new Spreadsheet();
-        $sheet = $spreadsheet->getActiveSheet();
-
-        $columns = [
-            'Kode Tracking', 'Tanggal Masuk', 'Pelapor', 'Judul Laporan',
-            'Kategori', 'Lokasi', 'Status', 'Prioritas', 'Rating IKM', 'Komentar Pelayanan',
-        ];
-
-        foreach ($columns as $i => $title) {
-            $sheet->setCellValue([$i + 1, 1], $title);
-        }
-
-        foreach ($pengaduans as $rowIndex => $p) {
-            $sheet->setCellValue([1, $rowIndex + 2], $p->kode_tracking);
-            $sheet->setCellValue([2, $rowIndex + 2], $p->created_at->format('Y-m-d H:i'));
-            $sheet->setCellValue([3, $rowIndex + 2], $p->user ? $p->user->name : ($p->guest_name ?? 'Anonim'));
-            $sheet->setCellValue([4, $rowIndex + 2], $p->judul);
-            $sheet->setCellValue([5, $rowIndex + 2], $p->kategori->nama ?? '-');
-            $sheet->setCellValue([6, $rowIndex + 2], $p->lokasi_kejadian);
-            $sheet->setCellValue([7, $rowIndex + 2], ucfirst($p->status));
-            $sheet->setCellValue([8, $rowIndex + 2], ucfirst($p->prioritas ?? 'sedang'));
-            $sheet->setCellValue([9, $rowIndex + 2], $p->rating ?? '-');
-            $sheet->setCellValue([10, $rowIndex + 2], $p->rating_komentar ?? '-');
-        }
-
-        $sheet->getStyle('A1:J1')->getFont()->setBold(true);
-        $sheet->getStyle('A1:J1')->getFill()
-            ->setFillType(Fill::FILL_SOLID)
-            ->getStartColor()->setARGB('FFDEEAF6');
-
-        foreach (range('A', 'J') as $col) {
-            $sheet->getColumnDimension($col)->setAutoSize(true);
-        }
-
-        $writer = new Xlsx($spreadsheet);
-        $fileName = 'laporan-pengaduan-' . now()->format('Ymd_His') . '.xlsx';
-
-        return response()->streamDownload(function () use ($writer) {
-            $writer->save('php://output');
-        }, $fileName);
+        return $exportService->exportTicketsXlsx($pengaduans);
     }
 
-    public function resetFilters()
+    public function resetFilters(): void
     {
         $this->reset([
             'search', 'ticketCodeFilter', 'statusFilter', 'prioritasFilter',
@@ -491,7 +404,7 @@ class PengaduanManager extends Component
         $this->resetPage();
     }
 
-    public function forceDelete($id)
+    public function forceDelete($id): void
     {
         abort_unless(auth()->user()->role === 'superadmin', 403);
 
@@ -512,76 +425,49 @@ class PengaduanManager extends Component
 
         $pengaduan->forceDelete();
 
+        if ($this->inspectedId === (int) $id) {
+            $this->closeInspector();
+        }
+
         session()->flash('success', 'Laporan #' . $pengaduan->kode_tracking . ' telah dihapus permanen dari sistem.');
     }
 
-    /**
-     * Compute SLA indicator metadata for display in the OWS ticket grid.
-     *
-     * @return array{label: string, badge: string}
-     */
     public function getSlaBadgeData(Pengaduan $pengaduan): array
     {
-        if ($pengaduan->status === 'selesai') {
-            return ['label' => 'Resolved', 'badge' => 'bg-emerald-50 text-emerald-700 border-emerald-200'];
-        }
-        if ($pengaduan->status === 'ditolak') {
-            return ['label' => 'Closed / Rejected', 'badge' => 'bg-slate-100 text-slate-600 border-slate-200'];
-        }
-
-        $slaHours = max(1, (int) ($pengaduan->kategori?->sla_hari ?? 3)) * 24;
-        $deadline = $pengaduan->created_at->copy()->addHours($slaHours);
-        $remainingHours = (int) now()->diffInHours($deadline, false);
-
-        if ($remainingHours < 0) {
-            $lateHours = abs($remainingHours);
-            $lateText = $lateHours >= 24 ? floor($lateHours / 24) . 'h ' . ($lateHours % 24) . 'j' : $lateHours . 'j';
-            return ['label' => 'Overdue +' . $lateText, 'badge' => 'bg-rose-50 text-rose-700 border-rose-200 font-bold'];
-        }
-
-        if ($remainingHours <= (int) ceil($slaHours * 0.25)) {
-            return ['label' => 'Warning ' . $remainingHours . 'j', 'badge' => 'bg-amber-50 text-amber-700 border-amber-200 font-semibold'];
-        }
-
-        $leftText = $remainingHours >= 24 ? floor($remainingHours / 24) . 'h ' . ($remainingHours % 24) . 'j' : $remainingHours . 'j';
-        return ['label' => 'SLA ' . $leftText, 'badge' => 'bg-sky-50 text-sky-700 border-sky-200'];
+        return app(SlaService::class)->evaluate($pengaduan);
     }
 
-    public function render()
+    public function getStatusBadge(string $status): array
     {
-        $query = $this->buildFilteredQuery()->with(['user', 'kategori'])->withCount('dukungans');
+        $enum = TicketStatus::tryFrom($status);
 
-        if ($this->orderBy === 'latest') {
-            $query->latest();
-        } elseif ($this->orderBy === 'oldest') {
-            $query->oldest();
-        } elseif ($this->orderBy === 'priority') {
-            $query->orderByRaw("CASE 
-                WHEN prioritas = 'tinggi' THEN 1 
-                WHEN prioritas = 'sedang' THEN 2 
-                WHEN prioritas = 'rendah' THEN 3 
-                ELSE 4 END ASC")
-                ->latest();
-        } elseif ($this->orderBy === 'upvotes') {
-            $query->orderBy('dukungans_count', 'desc');
-        } elseif ($this->orderBy === 'sla') {
-            $query->orderByRaw("CASE WHEN status IN ('menunggu', 'diproses') THEN 1 ELSE 2 END ASC")
-                  ->oldest();
-        } elseif ($this->orderBy === 'smart') {
-            $query->orderByRaw("CASE 
-                WHEN status = 'menunggu' AND (dukungans_count >= 50 OR prioritas = 'tinggi') THEN 1
-                WHEN status = 'menunggu' THEN 2
-                WHEN status = 'diproses' THEN 3
-                WHEN status = 'selesai' THEN 4
-                WHEN status = 'ditolak' THEN 5
-                ELSE 6 END ASC")
-            ->latest();
-        } else {
-            $query->latest();
-        }
+        return [
+            'label' => $enum?->label() ?? ucfirst($status),
+            'class' => $enum?->badgeClasses() ?? 'bg-slate-100 text-slate-700 border-slate-200',
+        ];
+    }
+
+    public function getPriorityBadge(?string $priority): array
+    {
+        $enum = TicketPriority::tryFrom((string) $priority) ?? TicketPriority::SEDANG;
+
+        return [
+            'label' => $enum->label(),
+            'class' => $enum->badgeClasses(),
+        ];
+    }
+
+    public function render(TicketQueryService $queryService, SlaService $slaService)
+    {
+        $query = $queryService->buildFilteredQuery($this->queryFilters())
+            ->with(['user', 'kategori'])
+            ->withCount('dukungans');
+
+        $queryService->applySorting($query, (string) $this->orderBy);
 
         $perPage = in_array((int) $this->perPage, [15, 25, 50, 100], true) ? (int) $this->perPage : 15;
         $pengaduans = $query->paginate($perPage);
+
         $this->currentPageIds = $pengaduans->pluck('id')->map(fn($id) => (string) $id)->toArray();
         $this->finishedIds = Pengaduan::whereIn('id', $this->selectedIds)
             ->whereIn('status', ['selesai', 'ditolak'])
@@ -589,24 +475,26 @@ class PengaduanManager extends Component
             ->map(fn($id) => (string) $id)
             ->toArray();
 
-        $summaryCounts = [
-            'all' => Pengaduan::count(),
-            'active' => Pengaduan::whereIn('status', ['menunggu', 'diproses'])->count(),
-            'menunggu' => Pengaduan::where('status', 'menunggu')->count(),
-            'diproses' => Pengaduan::where('status', 'diproses')->count(),
-            'selesai' => Pengaduan::where('status', 'selesai')->count(),
-            'urgent' => Pengaduan::whereIn('status', ['menunggu', 'diproses'])->where('prioritas', 'tinggi')->count(),
-            'overdue' => (function () {
-                $q = Pengaduan::query();
-                $this->applySlaFilter($q, 'overdue');
-                return $q->count();
-            })(),
-        ];
+        $inspectedTicket = null;
+        $inspectedSla = null;
+        if ($this->inspectDrawer && $this->inspectedId) {
+            $inspectedTicket = Pengaduan::with([
+                'user', 'kategori', 'linkedReport',
+                'histories' => fn($q) => $q->latest(),
+                'histories.user',
+            ])->withCount('dukungans')->find($this->inspectedId);
+
+            if ($inspectedTicket) {
+                $inspectedSla = $slaService->evaluate($inspectedTicket);
+            }
+        }
 
         return view('livewire.admin.pengaduan-manager', [
             'pengaduans' => $pengaduans,
             'kategoris' => Kategori::all(),
-            'summaryCounts' => $summaryCounts,
+            'summaryCounts' => $queryService->getSummaryCounts(),
+            'inspectedTicket' => $inspectedTicket,
+            'inspectedSla' => $inspectedSla,
         ])->layout('layouts.app');
     }
 }
